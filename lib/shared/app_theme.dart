@@ -1,0 +1,149 @@
+import 'package:material_ui/material_ui.dart';
+
+const riderInk = Color(0xFF10283F);
+const riderAccent = Color(0xFFFF7000);
+const riderAccentText = Color(0xFFAC4000);
+const riderSurface = Color(0xFFF7F8FA);
+const riderBorder = Color(0xFFDDE3E9);
+
+final riderTheme = ThemeData(
+  useMaterial3: true,
+  shadowColor: Colors.transparent,
+  fontFamily: 'Poppins',
+  scaffoldBackgroundColor: riderSurface,
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: riderAccent,
+    primary: riderAccent,
+    onPrimary: Colors.white,
+    surface: Colors.white,
+    onSurface: riderInk,
+  ),
+  textTheme: const TextTheme(
+    displayLarge: TextStyle(
+      fontFamily: 'Boing',
+      fontWeight: FontWeight.w700,
+      color: riderInk,
+    ),
+    displayMedium: TextStyle(
+      fontFamily: 'Boing',
+      fontWeight: FontWeight.w700,
+      color: riderInk,
+    ),
+    displaySmall: TextStyle(
+      fontFamily: 'Boing',
+      fontWeight: FontWeight.w700,
+      color: riderInk,
+    ),
+    headlineLarge: TextStyle(
+      fontFamily: 'Boing',
+      fontWeight: FontWeight.w700,
+      color: riderInk,
+    ),
+    headlineMedium: TextStyle(
+      fontFamily: 'Boing',
+      fontWeight: FontWeight.w700,
+      color: riderInk,
+    ),
+    headlineSmall: TextStyle(
+      fontFamily: 'Boing',
+      fontWeight: FontWeight.w700,
+      color: riderInk,
+    ),
+    bodyLarge: TextStyle(fontWeight: FontWeight.w500, color: riderInk),
+    bodyMedium: TextStyle(fontWeight: FontWeight.w500, color: riderInk),
+    bodySmall: TextStyle(fontWeight: FontWeight.w500, color: riderInk),
+    titleLarge: TextStyle(fontWeight: FontWeight.w500, color: riderInk),
+    titleMedium: TextStyle(fontWeight: FontWeight.w500, color: riderInk),
+    labelLarge: TextStyle(fontWeight: FontWeight.w500),
+  ),
+  dividerTheme: const DividerThemeData(color: riderBorder, thickness: 1),
+  snackBarTheme: SnackBarThemeData(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: Colors.white,
+    contentTextStyle: const TextStyle(
+      fontFamily: 'Poppins',
+      color: riderInk,
+      fontSize: 14,
+    ),
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: riderBorder),
+      borderRadius: BorderRadius.circular(12),
+    ),
+  ),
+  dialogTheme: DialogThemeData(
+    backgroundColor: Colors.white,
+    surfaceTintColor: Colors.transparent,
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: riderBorder),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    titleTextStyle: const TextStyle(
+      fontFamily: 'Boing',
+      fontWeight: FontWeight.w700,
+      color: riderInk,
+      fontSize: 21,
+    ),
+    contentTextStyle: const TextStyle(
+      fontFamily: 'Poppins',
+      color: riderInk,
+      fontSize: 14,
+      height: 1.5,
+    ),
+  ),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      backgroundColor: riderAccent,
+      foregroundColor: Colors.white,
+      textStyle: const TextStyle(
+        fontFamily: 'Boing',
+        fontWeight: FontWeight.w700,
+      ),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  ),
+  elevatedButtonTheme: ElevatedButtonThemeData(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: riderAccent,
+      foregroundColor: Colors.white,
+      textStyle: const TextStyle(
+        fontFamily: 'Boing',
+        fontWeight: FontWeight.w700,
+      ),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  ),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: riderInk,
+      side: const BorderSide(color: riderBorder),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  ),
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(
+      foregroundColor: riderAccentText,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  ),
+  inputDecorationTheme: InputDecorationTheme(
+    errorStyle: const TextStyle(
+      fontFamily: 'Poppins',
+      color: Color(0xFFAF322B),
+      fontSize: 12,
+    ),
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: riderBorder),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: riderBorder),
+    ),
+  ),
+);

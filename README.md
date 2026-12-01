@@ -12,8 +12,6 @@ From the project root, run `flutter pub get` and choose a target.
 
 ## Permissions
 
-Onboarding and account entry require zero runtime permissions. Android's debug and profile manifests retain the Flutter tooling internet permission. The main manifest and iOS configuration declare no feature permissions for this slice.
+Camera access is used for identity and vehicle document capture. Location is requested when a rider goes online; background access must be enabled in system settings. The rider can go offline to stop location sharing. Background operation depends on operating system restrictions and is not guaranteed after a force-stop or process termination.
 
-Scope future permissions to the actions that use them. Evaluate foreground location for an active rider workflow, camera access for verification, and notifications for delivery alerts when those features are designed. Ask at the point of use and support denied access. Review any background location requirement independently before adding it.
-
-Account authentication and bidding require SauriMart platform integration. The current account entry screens show that connection status.
+Rider account access, profile, wallet, delivery offers and history, reviews, referrals, support tickets, identity evidence, delivery progress, and location use the delivery service at `https://delivery.saurimart.com`; override the endpoint for development with `--dart-define=DELIVERY_API_URL=https://example.com`. Vehicle management, payout setup, and notification settings still require integration. Identity evidence alone does not complete onboarding: the service also requires vehicle evidence before review.

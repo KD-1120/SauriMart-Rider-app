@@ -28,9 +28,23 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  connectivity_plus: ^6.1.5
+  geolocator: ^13.0.4
+  flutter_secure_storage: ^10.0.0
+  http: ^1.6.0
+  image_picker: ^1.2.2
+  doc_scan_flutter: ^2.0.0
+  file_picker: ^8.3.7
+  flutter_map: ^8.3.2
+  latlong2: ^0.9.1
   flutter:
     sdk: flutter
+  google_mlkit_document_scanner: ^0.7.2
+  google_mlkit_text_recognition: 0.15.1
   material_ui: ^1.1.0
+  shared_preferences: ^2.5.5
+  trueface_liveness: ^0.3.2
+  url_launcher: ^6.3.2
 
 
 dev_dependencies:
@@ -87,11 +101,38 @@ flutter:
   # see https://flutter.dev/to/font-from-package
 
   assets:
-    - assets/brand/
+    - assets/brand/error-connection.png
+    - assets/brand/splash-logo.png
+    - assets/brand/cart-mark.png
+    - assets/brand/rider-hero.jpg
+    - assets/brand/sign-in-rider.webp
+    - assets/brand/auth-shield.webp
+    - assets/brand/auth-envelope.webp
+    - assets/brand/auth-city-footer.webp
+    - assets/brand/auth-new-password.webp
+    - assets/brand/home-rider-banner.webp
+    - assets/brand/referral-gift.webp
+    - assets/brand/referral-header-gift.webp
+    - assets/brand/delivery-empty.webp
+    - assets/brand/home-empty-map.webp
+    - assets/brand/home-wallet.webp
+    - assets/brand/payout-empty.webp
+    - assets/brand/payout-setup.webp
+    - assets/brand/identity-verification.webp
+    - assets/brand/vehicle-bike.png
+    - assets/brand/support-empty.png
+    - assets/brand/matching-hourglass.png
+    - assets/brand/help-center.png
+    - assets/brand/onboarding-deliveries.png
+    - assets/brand/onboarding-pickup.png
   fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
     - family: Boing
       fonts:
-        - asset: Boing/Boing-Regular.ttf
         - asset: Boing/Boing-Bold.ttf
           weight: 700
-

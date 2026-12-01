@@ -1,0 +1,1102 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../shared/app_theme.dart';
+import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/rider_dropdown.dart';
+
+enum TicketStatus { open, inProgress, resolved }
+
+extension on TicketStatus {
+  String get label => switch (this) {
+    TicketStatus.open => 'Open',
+    TicketStatus.inProgress => 'In Progress',
+    TicketStatus.resolved => 'Resolved',
+  };
+  Color get color => switch (this) {
+    TicketStatus.open => const Color(0xFF086BC4),
+    TicketStatus.inProgress => const Color(0xFFA86500),
+    TicketStatus.resolved => const Color(0xFF078743),
+  };
+  Color get background => switch (this) {
+    TicketStatus.open => const Color(0xFFE4F1FF),
+    TicketStatus.inProgress => const Color(0xFFFFF1D7),
+    TicketStatus.resolved => const Color(0xFFE3F6EA),
+  };
+}
+
+class TicketMessage {
+  const TicketMessage({
+    required this.message,
+    required this.date,
+    required this.fromSupport,
+  });
+  final String message;
+  final DateTime date;
+  final bool fromSupport;
+}
+
+class TicketStatusEvent {
+  const TicketStatusEvent({required this.status, required this.date});
+  final TicketStatus status;
+  final DateTime date;
+}
+
+class SupportAttachment {
+  const SupportAttachment({required this.name, required this.bytes});
+  final String name;
+  final Uint8List bytes;
+}
+
+class SupportTicket {
+  const SupportTicket({
+    required this.reference,
+    required this.subject,
+    required this.category,
+    required this.submittedAt,
+    required this.status,
+    this.messages = const [],
+    this.history = const [],
+    this.isDraft = false,
+    this.attachment,
+    this.id,
+  });
+  final String reference, subject, category;
+  final DateTime submittedAt;
+  final TicketStatus status;
+  final List<TicketMessage> messages;
+  final List<TicketStatusEvent> history;
+  final bool isDraft;
+  final SupportAttachment? attachment;
+  final String? id;
+}
+
+abstract class SupportTicketGateway {
+  Future<SupportTicket> submit({
+    required String subject,
+    required String category,
+    required String description,
+  });
+  Future<SupportTicket> reply(SupportTicket ticket, String message);
+}
+
+abstract class SupportTicketAttachmentGateway implements SupportTicketGateway {
+  Future<SupportTicket> submitWithAttachment({
+    required String subject,
+    required String category,
+    required String description,
+    required SupportAttachment attachment,
+  });
+}
+
+class RiderSupportTickets extends StatefulWidget {
+  const RiderSupportTickets({super.key, required this.tickets, this.gateway});
+  final List<SupportTicket> tickets;
+  final SupportTicketGateway? gateway;
+  @override
+  State<RiderSupportTickets> createState() => _RiderSupportTicketsState();
+}
+
+class _RiderSupportTicketsState extends State<RiderSupportTickets> {
+  TicketStatus? _filter;
+
+  Future<void> _create() async {
+    final ticket = await Navigator.push<SupportTicket>(
+      context,
+      MaterialPageRoute(builder: (_) => _TicketForm(gateway: widget.gateway)),
+    );
+    if (!mounted || ticket == null) return;
+    setState(() => widget.tickets.insert(0, ticket));
+    final viewDetails = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => _TicketConfirmation(ticket: ticket)),
+    );
+    if (mounted && viewDetails == true) await _details(ticket);
+  }
+
+  Future<void> _details(SupportTicket ticket) async {
+    final updated = await Navigator.push<SupportTicket>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _TicketDetails(ticket: ticket, gateway: widget.gateway),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    final index = widget.tickets.indexOf(ticket);
+    if (index >= 0) setState(() => widget.tickets[index] = updated);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tickets =
+        widget.tickets
+            .where(
+              (ticket) =>
+                  _filter == null ||
+                  (!ticket.isDraft && ticket.status == _filter),
+            )
+            .toList()
+          ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+    if (widget.tickets.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(backgroundColor: riderSurface),
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 34,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _Heading(
+                      'Support Tickets',
+                      'Track and manage your support requests.',
+                    ),
+                    const SizedBox(height: 35),
+                    Image.asset(
+                      'assets/brand/support-empty.png',
+                      height: 210,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'No support tickets yet',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Boing',
+                        fontSize: 25,
+                        color: riderInk,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'You haven’t raised any support requests.\nNeed help with your account, earnings or deliveries?',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF46566D)),
+                    ),
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton.icon(
+                        onPressed: _create,
+                        icon: const Icon(Icons.add),
+                        label: const Text('New Ticket'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(backgroundColor: riderSurface),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Heading(
+                'Support Tickets',
+                'Track and manage your support requests.',
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF092448),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.headset_mic_outlined,
+                          color: Colors.white,
+                          size: 30,
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Need help?',
+                            style: TextStyle(
+                              fontFamily: 'Boing',
+                              color: Colors.white,
+                              fontSize: 20,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Raise a ticket and our support team will get back to you.',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: _create,
+                      icon: const Icon(Icons.add),
+                      label: const Text('New Ticket'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _filterChip(null, 'All', widget.tickets.length),
+                    for (final status in TicketStatus.values)
+                      _filterChip(
+                        status,
+                        status.label,
+                        widget.tickets
+                            .where((t) => !t.isDraft && t.status == status)
+                            .length,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: tickets.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.support_agent_outlined,
+                              size: 60,
+                              color: Color(0xFF9AAFC4),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              _filter == null
+                                  ? 'No support tickets yet'
+                                  : 'No ${_filter!.label.toLowerCase()} tickets',
+                              style: const TextStyle(
+                                fontFamily: 'Boing',
+                                fontSize: 20,
+                                color: riderInk,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Need a hand? Create a ticket to get started.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        itemCount: tickets.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, i) => _TicketCard(
+                          ticket: tickets[i],
+                          onTap: () => _details(tickets[i]),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChip(TicketStatus? status, String label, int count) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: ChoiceChip(
+      label: Text('$label ($count)'),
+      selected: _filter == status,
+      onSelected: (_) => setState(() => _filter = status),
+      selectedColor: const Color(0xFF092448),
+      labelStyle: TextStyle(color: _filter == status ? Colors.white : riderInk),
+      showCheckmark: false,
+    ),
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.title, this.subtitle);
+  final String title, subtitle;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(
+          fontFamily: 'Boing',
+          fontSize: 30,
+          color: riderInk,
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(subtitle, style: const TextStyle(color: Color(0xFF46566D))),
+    ],
+  );
+}
+
+String _date(DateTime date) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final local = date.toLocal();
+  return '${months[local.month - 1]} ${local.day}, ${local.year}';
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge(this.ticket);
+  final SupportTicket ticket;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: ticket.isDraft
+          ? const Color(0xFFECEFF2)
+          : ticket.status.background,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      ticket.isDraft ? 'Not sent' : ticket.status.label,
+      style: TextStyle(
+        color: ticket.isDraft ? riderInk : ticket.status.color,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+  );
+}
+
+class _TicketCard extends StatelessWidget {
+  const _TicketCard({required this.ticket, required this.onTap});
+  final SupportTicket ticket;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: riderBorder),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1E8),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.confirmation_number_outlined,
+                color: riderAccent,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        ticket.isDraft ? 'Draft' : ticket.reference,
+                        style: const TextStyle(color: Color(0xFF526581)),
+                      ),
+                      _StatusBadge(ticket),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    ticket.subject,
+                    style: const TextStyle(
+                      fontFamily: 'Boing',
+                      fontSize: 18,
+                      color: riderInk,
+                    ),
+                  ),
+                  Text(
+                    ticket.category,
+                    style: const TextStyle(color: Color(0xFF526581)),
+                  ),
+                  Text(
+                    _date(ticket.submittedAt),
+                    style: const TextStyle(
+                      color: Color(0xFF526581),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: riderInk),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _TicketForm extends StatefulWidget {
+  const _TicketForm({this.gateway});
+  final SupportTicketGateway? gateway;
+  @override
+  State<_TicketForm> createState() => _TicketFormState();
+}
+
+class _TicketFormState extends State<_TicketForm> {
+  final _subject = TextEditingController(),
+      _description = TextEditingController();
+  String? _category, _error;
+  bool _busy = false;
+  SupportAttachment? _attachment;
+  @override
+  void initState() {
+    super.initState();
+    _subject.addListener(_change);
+    _description.addListener(_change);
+  }
+
+  void _change() => setState(() {});
+  @override
+  void dispose() {
+    _subject.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  bool get _valid =>
+      _category != null &&
+      _subject.text.trim().isNotEmpty &&
+      _description.text.trim().isNotEmpty;
+
+  Future<void> _pickAttachment() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+        withData: true,
+      );
+      if (!mounted || result == null) return;
+      final file = result.files.single;
+      final ext = file.extension?.toLowerCase();
+      if (!const {'jpg', 'jpeg', 'png', 'pdf'}.contains(ext) ||
+          file.size > 5 * 1024 * 1024 ||
+          file.bytes == null ||
+          file.bytes!.isEmpty) {
+        setState(
+          () => _error = 'Choose a JPG, PNG or PDF file no larger than 5 MB.',
+        );
+        return;
+      }
+      setState(() {
+        _attachment = SupportAttachment(name: file.name, bytes: file.bytes!);
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Could not open the file picker. Please try again.',
+        );
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_valid || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final now = DateTime.now();
+      final gateway = widget.gateway;
+      final ticket = gateway == null
+          ? SupportTicket(
+              reference: '',
+              subject: _subject.text.trim(),
+              category: _category!,
+              submittedAt: now,
+              status: TicketStatus.open,
+              isDraft: true,
+              attachment: _attachment,
+              messages: [
+                TicketMessage(
+                  message: _description.text.trim(),
+                  date: now,
+                  fromSupport: false,
+                ),
+              ],
+            )
+          : _attachment != null && gateway is SupportTicketAttachmentGateway
+          ? await gateway.submitWithAttachment(
+              subject: _subject.text.trim(),
+              category: _category!,
+              description: _description.text.trim(),
+              attachment: _attachment!,
+            )
+          : _attachment != null
+          ? throw UnsupportedError(
+              'Attachments are not supported by this service.',
+            )
+          : await gateway.submit(
+              subject: _subject.text.trim(),
+              category: _category!,
+              description: _description.text.trim(),
+            );
+      if (mounted) Navigator.pop(context, ticket);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => _TicketError(
+              attachmentUnsupported:
+                  _attachment != null &&
+                  widget.gateway is! SupportTicketAttachmentGateway,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(backgroundColor: riderSurface),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _Heading(
+              'Create New Ticket',
+              'Tell us what’s going on and we’ll help you out.',
+            ),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF0E4),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.headset_mic_outlined, color: riderInk, size: 32),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Need assistance?',
+                          style: TextStyle(
+                            fontFamily: 'Boing',
+                            color: riderInk,
+                            fontSize: 18,
+                          ),
+                        ),
+                        Text(
+                          'Log an issue, ask a question or report a problem.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text('Ticket Subject *'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _subject,
+              maxLength: 100,
+              enabled: !_busy,
+              decoration: const InputDecoration(
+                hintText: 'e.g. Payout not received',
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Category *'),
+            const SizedBox(height: 8),
+            RiderDropdown<String>(
+              value: _category,
+              label: 'Category',
+              hint: 'Select a category',
+              options:
+                  const [
+                        'Earnings & Payouts',
+                        'Delivery',
+                        'Account',
+                        'App Bug',
+                        'Other',
+                      ]
+                      .map(
+                        (category) => RiderDropdownOption(
+                          value: category,
+                          label: category,
+                        ),
+                      )
+                      .toList(),
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _category = value),
+            ),
+            const SizedBox(height: 18),
+            const Text('Message (Details) *'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _description,
+              maxLength: 500,
+              minLines: 5,
+              maxLines: 8,
+              enabled: !_busy,
+              decoration: const InputDecoration(
+                hintText: 'Please provide as much detail as possible so we can assist you quickly.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Attachment (Optional)'),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _pickAttachment,
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _attachment?.name ?? 'Add attachment',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const Text(
+                      'JPG, PNG or PDF, up to 5 MB',
+                      style: TextStyle(fontSize: 12, fontFamily: 'Poppins'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_attachment != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() => _attachment = null),
+                  child: const Text('Remove attachment'),
+                ),
+              ),
+            if (widget.gateway == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Your ticket will be saved for this session. Submission is not connected yet.',
+                  style: TextStyle(color: Color(0xFF526581)),
+                ),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: RiderInlineNotice(message: _error!),
+              ),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                onPressed: _valid && !_busy ? _submit : null,
+                child: Text(
+                  _busy
+                      ? 'Please wait…'
+                      : widget.gateway == null
+                      ? 'Save Ticket'
+                      : 'Submit Ticket',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _TicketConfirmation extends StatelessWidget {
+  const _TicketConfirmation({required this.ticket});
+  final SupportTicket ticket;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(backgroundColor: riderSurface),
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              ticket.isDraft ? Icons.save_outlined : Icons.check_circle_outline,
+              color: riderAccent,
+              size: 74,
+            ),
+            const SizedBox(height: 18),
+            Text(
+              ticket.isDraft ? 'Ticket saved' : 'Ticket Submitted',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Boing',
+                color: riderInk,
+                fontSize: 28,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              ticket.isDraft
+                  ? 'Your ticket is saved for this session and has not been sent to support.'
+                  : 'Your request has been submitted. Reference: ${ticket.reference}',
+              textAlign: TextAlign.center,
+            ),
+            if (!ticket.isDraft) ...[
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: riderBorder),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      ticket.reference,
+                      style: const TextStyle(
+                        fontFamily: 'Boing',
+                        fontSize: 20,
+                        color: riderInk,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(ticket.subject, textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    _StatusBadge(ticket),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 26),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('View Ticket Details'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 52,
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Back to Tickets'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _TicketError extends StatelessWidget {
+  const _TicketError({required this.attachmentUnsupported});
+  final bool attachmentUnsupported;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(backgroundColor: riderSurface),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 70),
+            const Icon(
+              Icons.error_outline_rounded,
+              color: Color(0xFFC9362D),
+              size: 80,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Couldn’t submit ticket',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Boing',
+                color: riderInk,
+                fontSize: 27,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              attachmentUnsupported
+                  ? 'Attachments are not supported by the connected service. Remove the attachment and try again.'
+                  : 'We couldn’t submit your request. Your details are still here; please check your connection and try again.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Return to Ticket'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _TicketDetails extends StatefulWidget {
+  const _TicketDetails({required this.ticket, this.gateway});
+  final SupportTicket ticket;
+  final SupportTicketGateway? gateway;
+  @override
+  State<_TicketDetails> createState() => _TicketDetailsState();
+}
+
+class _TicketDetailsState extends State<_TicketDetails> {
+  late SupportTicket _ticket;
+  final _message = TextEditingController();
+  bool _busy = false, _changed = false;
+  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    _ticket = widget.ticket;
+    _message.addListener(_change);
+  }
+
+  void _change() => setState(() {});
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reply() async {
+    if (_busy ||
+        _message.text.trim().isEmpty ||
+        widget.gateway == null ||
+        _ticket.isDraft) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.gateway!.reply(_ticket, _message.text.trim());
+      if (mounted) {
+        setState(() {
+          _ticket = result;
+          _changed = true;
+        });
+        _message.clear();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Could not send your message. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_changed,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop) Navigator.pop(context, _ticket);
+    },
+    child: Scaffold(
+      appBar: AppBar(
+        backgroundColor: riderSurface,
+        title: const Text('Ticket Details'),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  _TicketCard(ticket: _ticket, onTap: () {}),
+                  if (_ticket.attachment != null) ...[
+                    const SizedBox(height: 14),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.attach_file, color: riderInk),
+                      title: const Text('Attachment'),
+                      subtitle: Text(_ticket.attachment!.name),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Conversation',
+                    style: TextStyle(
+                      fontFamily: 'Boing',
+                      fontSize: 20,
+                      color: riderInk,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (_ticket.messages.isEmpty) const Text('No messages yet.'),
+                  for (final message in _ticket.messages)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: message.fromSupport
+                            ? Colors.white
+                            : const Color(0xFFFFF1E8),
+                        border: Border.all(color: riderBorder),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            message.fromSupport ? 'Support' : 'You',
+                            style: const TextStyle(
+                              fontFamily: 'Boing',
+                              color: riderInk,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(message.message),
+                          const SizedBox(height: 5),
+                          Text(
+                            _date(message.date),
+                            style: const TextStyle(
+                              color: Color(0xFF526581),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Status History',
+                    style: TextStyle(
+                      fontFamily: 'Boing',
+                      fontSize: 20,
+                      color: riderInk,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_ticket.history.isEmpty)
+                    Text(
+                      _ticket.isDraft
+                          ? 'Not sent to support.'
+                          : 'No status history available.',
+                    ),
+                  for (final event in _ticket.history)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.circle,
+                        size: 12,
+                        color: event.status.color,
+                      ),
+                      title: Text(event.status.label),
+                      subtitle: Text(_date(event.date)),
+                    ),
+                ],
+              ),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: RiderInlineNotice(message: _error!),
+              ),
+            if (widget.gateway == null || _ticket.isDraft)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: Text(
+                  'Messaging is available once support is connected.',
+                  style: TextStyle(color: Color(0xFF526581)),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _message,
+                        enabled: !_busy,
+                        decoration: const InputDecoration(
+                          hintText: 'Write a message',
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: !_busy && _message.text.trim().isNotEmpty
+                          ? _reply
+                          : null,
+                      icon: const Icon(Icons.send),
+                      tooltip: 'Send message',
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

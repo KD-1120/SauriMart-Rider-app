@@ -24,6 +24,14 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Use your camera to photograph your identity documents and vehicle, and complete a liveness check.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location helps find deliveries while you are online.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Your location is shared while you are online, including in the background, to support deliveries.</string>
+	<key>UIBackgroundModes</key>
+	<array><string>location</string></array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
