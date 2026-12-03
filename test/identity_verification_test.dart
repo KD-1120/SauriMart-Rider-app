@@ -20,6 +20,33 @@ class FakeScanner implements IdentityScanner {
 }
 
 void main() {
+  testWidgets(
+    'verified identity masks personal data and shows review details',
+    (tester) async {
+      var viewed = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RiderIdentityVerification(
+            verified: true,
+            verifiedDetails: VerifiedIdentityDetails(
+              documentType: 'National ID',
+              idNumber: 'GHA-123456789-1',
+              fullName: 'Kevin Dogbe',
+              submittedAt: DateTime(2026, 8, 13),
+            ),
+            onViewDocument: () => viewed = true,
+          ),
+        ),
+      );
+      expect(find.text('Verified'), findsWidgets);
+      expect(find.text('GHA-123456789-1'), findsNothing);
+      expect(find.text('•••• 89-1'), findsOneWidget);
+      expect(find.text('Kevin Dogbe'), findsNothing);
+      await tester.ensureVisible(find.text('View'));
+      await tester.tap(find.text('View'));
+      expect(viewed, isTrue);
+    },
+  );
   test('OCR matches complete ID numbers while allowing spaces and hyphens', () {
     expect(
       idNumberAppearsInOcr('GHA-123456789-1', 'ID GHA 123456789 1'),

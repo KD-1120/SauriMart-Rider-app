@@ -62,10 +62,14 @@ class RiderEarnings extends StatelessWidget {
     this.onViewDeliveries,
     this.hasPayoutMethod,
     this.logEntries,
+    this.onWeeklySummary,
   });
   final EarningsData data;
   final bool? hasPayoutMethod;
   final VoidCallback? onSetupPayout, onWithdraw, onViewDeliveries;
+
+  /// Opens the weekly summary; the link is hidden when null.
+  final VoidCallback? onWeeklySummary;
   final List<DeliveryLogEntry>? logEntries;
 
   void _unavailable(BuildContext context, String action) => showRiderNotice(
@@ -270,6 +274,16 @@ class RiderEarnings extends StatelessWidget {
             ),
           ],
         ),
+        if (onWeeklySummary != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onWeeklySummary,
+              style: TextButton.styleFrom(foregroundColor: riderAccentText),
+              icon: const Icon(Icons.insights_outlined, size: 18),
+              label: const Text('Weekly summary'),
+            ),
+          ),
         const SizedBox(height: 18),
         if (data.daily.isEmpty)
           const Padding(
@@ -376,17 +390,42 @@ class RiderEarnings extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(
+        OutlinedButton(
           onPressed: () => _details(context),
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
+            minimumSize: const Size.fromHeight(64),
             foregroundColor: _navy,
-            side: const BorderSide(color: _navy),
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: riderBorder),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-          icon: const Icon(Icons.receipt_long_outlined),
-          label: const Text(
-            'See Details',
-            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0E4),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_outlined,
+                  color: riderAccent,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Text(
+                  'See Details',
+                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
+                ),
+              ),
+              const Icon(Icons.arrow_forward_rounded, size: 20),
+            ],
           ),
         ),
       ],

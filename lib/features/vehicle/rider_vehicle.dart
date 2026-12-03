@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_dropdown.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../identity/identity_verification_service.dart';
 
 class VehicleDetails {
@@ -201,17 +202,14 @@ class _RiderVehicleState extends State<RiderVehicle> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: riderSurface,
-      leading: BackButton(
-        onPressed: () {
-          if (_form && widget.vehicles.isNotEmpty) {
-            setState(() => _form = false);
-          } else {
-            Navigator.pop(context);
-          }
-        },
-      ),
+    appBar: RiderHeaderBar(
+      onBack: () {
+        if (_form && widget.vehicles.isNotEmpty) {
+          setState(() => _form = false);
+        } else {
+          Navigator.pop(context);
+        }
+      },
     ),
     body: SafeArea(
       child: SingleChildScrollView(

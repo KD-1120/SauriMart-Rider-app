@@ -71,6 +71,11 @@ Future<void> showWidget(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  testWidgets('shows the service-provided Nigeria payout threshold', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: RiderPayoutMethod(country: 'NG', minimumPesewas: 1100000)));
+    await showWidget(tester, find.textContaining('₦11000'));
+    expect(find.textContaining('₦11000'), findsOneWidget);
+  });
   testWidgets(
     'unavailable verification offers a support route without saving a payout method',
     (tester) async {
@@ -271,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Automatic payout'), findsOneWidget);
     expect(find.text('Withdraw'), findsNothing);
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     final payout = find.text('Payout Method');
     await tester.scrollUntilVisible(

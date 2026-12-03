@@ -5,6 +5,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/rider_money.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_dropdown.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../../services/rider_services.dart';
 import 'payout_models.dart';
 
@@ -97,7 +98,7 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
   }
 
   String get _minimum {
-    final value = widget.minimumPesewas ?? 10000;
+    final value = widget.minimumPesewas ?? (widget.country == 'NG' ? 1100000 : 10000);
     final currency = widget.country == 'NG' ? 'NGN' : 'GHS';
     return '${riderCurrencySymbol(currency)}${(value / 100).toStringAsFixed(value % 100 == 0 ? 0 : 2)}';
   }
@@ -379,55 +380,36 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                   children: [
-                    Row(
+                    RiderHeaderControls(onBack: _busy ? null : _back),
+                    const SizedBox(height: 8),
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          onPressed: _busy ? null : _back,
-                          style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFEDF1F5),
-                            foregroundColor: riderInk,
-                            minimumSize: const Size.square(46),
-                          ),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _step == _Step.overview
-                                    ? 'Payout Method'
-                                    : _step == _Step.confirmation
-                                    ? 'Confirm Account'
-                                    : _step == _Step.otp
-                                    ? 'Verify Payout Method'
-                                    : _step == _Step.success
-                                    ? 'Payout Method Ready'
-                                    : 'Payout Setup',
-                                style: const TextStyle(
-                                  color: riderInk,
-                                  fontFamily: 'Boing',
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 25,
-                                ),
-                              ),
-                              if (_step == _Step.form)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 5),
-                                  child: Text(
-                                    'Choose how you’d like to receive your earnings.',
-                                    style: TextStyle(
-                                      color: _muted,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                            ],
+                        Text(
+                          _step == _Step.overview
+                              ? 'Payout Method'
+                              : _step == _Step.confirmation
+                              ? 'Confirm Account'
+                              : _step == _Step.otp
+                              ? 'Verify Payout Method'
+                              : _step == _Step.success
+                              ? 'Payout Method Ready'
+                              : 'Payout Setup',
+                          style: const TextStyle(
+                            color: riderInk,
+                            fontFamily: 'Boing',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 25,
                           ),
                         ),
+                        if (_step == _Step.form)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 5),
+                            child: Text(
+                              'Choose how you’d like to receive your earnings.',
+                              style: TextStyle(color: _muted, fontSize: 14),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 24),
@@ -726,9 +708,6 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
 
   List<Widget> _form() => [
     if (widget.gateway == null && widget.onManualReview != null) ...[
-      const RiderInlineNotice(
-        message: 'Automatic account verification is unavailable. Contact support to request a manual review before adding payout details.',
-      ),
       TextButton.icon(
         onPressed: widget.onManualReview,
         icon: const Icon(Icons.support_agent),
@@ -869,7 +848,7 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
         ],
         decoration: InputDecoration(
           hintText: _type == PayoutType.mobileMoney
-              ? 'e.g. 059 155 1652'
+              ? null
               : 'Enter your account number',
           prefixIcon: Icon(
             _type == PayoutType.mobileMoney

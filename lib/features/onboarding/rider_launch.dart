@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/widgets/sauri_error_state.dart';
 import '../../services/rider_services.dart';
 import '../home/server_rider_home.dart';
 import 'rider_onboarding.dart';
@@ -18,7 +19,9 @@ const splashBars = SystemUiOverlayStyle.dark;
 const welcomeBars = SystemUiOverlayStyle.light;
 
 class RiderLaunch extends StatefulWidget {
-  const RiderLaunch({super.key});
+  const RiderLaunch({super.key, this.session});
+
+  final RiderSession? session;
 
   @override
   State<RiderLaunch> createState() => _RiderLaunchState();
@@ -29,15 +32,30 @@ class _RiderLaunchState extends State<RiderLaunch> {
   bool _showWelcome = false;
   bool _signedIn = false;
   bool _restored = false;
+  bool _restoreFailed = false;
+  late final RiderSession _session = widget.session ?? RiderSession.instance;
   ({String country, int page})? _onboarding;
 
   @override
   void initState() {
     super.initState();
-    () async {
-      final signedIn = await RiderSession.instance.restore();
+    _restoreSession();
+    _splashTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _showWelcome = true);
+    });
+  }
+
+  Future<void> _restoreSession() async {
+    if (mounted) {
+      setState(() {
+        _restoreFailed = false;
+        _restored = false;
+      });
+    }
+    try {
+      final signedIn = await _session.restore();
       final onboarding = signedIn
-          ? await RiderSession.instance.readOnboardingProgress()
+          ? await _session.readOnboardingProgress()
           : null;
       if (mounted) {
         setState(() {
@@ -46,10 +64,14 @@ class _RiderLaunchState extends State<RiderLaunch> {
           _restored = true;
         });
       }
-    }();
-    _splashTimer = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) setState(() => _showWelcome = true);
-    });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _restoreFailed = true;
+          _restored = true;
+        });
+      }
+    }
   }
 
   @override
@@ -61,6 +83,15 @@ class _RiderLaunchState extends State<RiderLaunch> {
   @override
   Widget build(BuildContext context) {
     if (_showWelcome && _restored) {
+      if (_restoreFailed) {
+        return SauriErrorState(
+          heading: 'Unable to restore your session',
+          description:
+              'Your saved session could not be accessed. Please try again.',
+          actionLabel: 'Retry',
+          onAction: _restoreSession,
+        );
+      }
       if (!_signedIn) return const RiderWelcome();
       if (_onboarding case final progress?) {
         return RiderOnboarding(
@@ -68,7 +99,7 @@ class _RiderLaunchState extends State<RiderLaunch> {
           initialPage: progress.page,
         );
       }
-      return const ServerRiderHome();
+      return ServerRiderHome(session: _session);
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SauriMart orange (riderAccent) for notification icons and accents. -->
+    <color name="sauri_notification_accent">#FFFF7000</color>
+</resources>

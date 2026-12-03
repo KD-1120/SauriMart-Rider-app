@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saurimart_rider/features/deliveries/rider_available_deliveries.dart';
 import 'package:saurimart_rider/features/home/rider_dashboard.dart';
+import 'package:saurimart_rider/shared/widgets/sauri_map.dart';
 
 void main() {
   testWidgets('map shows supplied approximate pickup and drop-off locations', (
@@ -26,20 +27,27 @@ void main() {
       ),
     ]);
     addTearDown(requests.dispose);
+    List<SauriMapPin> pins = const [];
+    SauriMap.debugBuilder = (_, map) {
+      pins = map.pins;
+      return const SizedBox.expand();
+    };
+    addTearDown(() => SauriMap.debugBuilder = null);
     await tester.pumpWidget(
       MaterialApp(
         home: RiderAvailableDeliveries(
           requests: requests,
           onViewOffer: (_) async => null,
-          tileLayer: const SizedBox.shrink(),
         ),
       ),
     );
     await tester.pump();
     expect(find.text('Locations are approximate'), findsOneWidget);
-    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
-    expect(find.byTooltip('Pickup: Shop'), findsOneWidget);
-    expect(find.byTooltip('Drop-off: Shop'), findsOneWidget);
+    expect(pins.map((p) => (p.kind, p.title)), [
+      (SauriPinKind.pickup, 'Pickup: Shop'),
+      (SauriPinKind.dropoff, 'Drop-off: Shop'),
+    ]);
+    expect(pins.first.latitude, 5.603);
   });
   testWidgets('list expands, opens offers and reflects request updates', (
     tester,

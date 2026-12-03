@@ -1,11 +1,41 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
 
+import 'package:material_ui/material_ui.dart';
+import 'package:saurimart_navigation/navigation_view.dart' show registerNavigationLicenses;
+
+import 'features/notifications/sauri_notification_alerts.dart';
+import 'features/notifications/sauri_notification_hub.dart';
+import 'features/notifications/sauri_push_service.dart';
+import 'features/notifications/widgets/sauri_notification_banner.dart';
+import 'features/notifications/widgets/sauri_notification_details.dart';
 import 'features/onboarding/rider_launch.dart';
+import 'services/rider_services.dart';
 import 'shared/app_theme.dart';
 import 'shared/rider_feedback.dart';
 
+/// Root navigator, used to open screens from notifications that arrive
+/// outside any particular page.
+final riderNavigatorKey = GlobalKey<NavigatorState>();
+
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   ErrorWidget.builder = (_) => const RiderErrorWidget();
+  registerNavigationLicenses();
+  // Not awaited: startup must not wait on platform channels.
+  unawaited(RiderSession.loadAppBuild());
+  final hub = SauriNotificationHub.instance;
+  if (SauriPushService.supported) hub.alerts = SauriRingtonePlayer();
+  hub.attachDetailsOpener((notification) {
+    riderNavigatorKey.currentState?.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SauriNotificationDetails(notification: notification, onAction: null),
+      ),
+    );
+  });
+  SauriPushService.registerBackgroundHandler();
+  unawaited(hub.loadPreferences());
+  unawaited(SauriPushService.instance.initialize(hub));
   runApp(const RiderApp());
 }
 
@@ -18,11 +48,17 @@ class RiderApp extends StatelessWidget {
       title: 'SauriMart Rider',
       debugShowCheckedModeBanner: false,
       theme: riderTheme,
+      navigatorKey: riderNavigatorKey,
       builder: (context, child) {
         final media = MediaQuery.of(context);
         return MediaQuery(
           data: media.copyWith(textScaler: AppTextScaler(media.textScaler)),
-          child: child ?? const SizedBox.shrink(),
+          // In-app banners and the incoming-request overlay sit above every
+          // route, so they survive navigation.
+          child: SauriNotificationHost(
+            hub: SauriNotificationHub.instance,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       home: const RiderLaunch(),

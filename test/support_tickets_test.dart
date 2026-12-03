@@ -50,6 +50,62 @@ Future<void> _fillForm(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('ticket list fits a compact screen with larger text', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.25)),
+          child: child!,
+        ),
+        home: RiderSupportTickets(
+          tickets: [
+            SupportTicket(
+              reference: 'TCK-001',
+              subject: 'Earnings Page',
+              category: 'App Bug',
+              submittedAt: DateTime(2026),
+              status: TicketStatus.resolved,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('ticket search filters by subject and reference', (tester) async {
+    final tickets = [
+      SupportTicket(
+        reference: 'TCK-001',
+        subject: 'Earnings Page',
+        category: 'App Bug',
+        submittedAt: DateTime(2026, 7, 13),
+        status: TicketStatus.resolved,
+      ),
+      SupportTicket(
+        reference: 'TCK-002',
+        subject: 'Delivery help',
+        category: 'Delivery',
+        submittedAt: DateTime(2026, 7, 14),
+        status: TicketStatus.open,
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(home: RiderSupportTickets(tickets: tickets)),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search tickets...'),
+      'TCK-001',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Earnings Page'), findsOneWidget);
+    expect(find.text('Delivery help'), findsNothing);
+  });
   testWidgets('successful submission opens confirmation and details', (
     tester,
   ) async {
@@ -112,10 +168,22 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: RiderSupportTickets(tickets: tickets)),
       );
+      await tester.scrollUntilVisible(
+        find.text('TCK-001'),
+        150,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.text('TCK-001'), findsOneWidget);
+      await tester.ensureVisible(find.text('Resolved (1)'));
       await tester.tap(find.text('Resolved (1)'));
       await tester.pumpAndSettle();
       expect(find.text('TCK-002'), findsNothing);
+      await tester.ensureVisible(find.text('Earnings Page'));
       await tester.tap(find.text('Earnings Page'));
       await tester.pumpAndSettle();
       expect(find.text('Status History'), findsOneWidget);

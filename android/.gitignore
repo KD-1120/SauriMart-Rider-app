@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Google Maps/Navigation API key (see app/build.gradle.kts)
+secrets.properties

@@ -1,25 +1,60 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase config for FCM, downloaded from the Firebase console (project
+// saurimart-dispatch, Android app com.saurimart.rider). Builds work
+// without it; push notifications stay off until it is added.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("google-services.json not found: Firebase push notifications are disabled.")
+}
+
+// Release signing. Create android/key.properties (git-ignored) with
+// storeFile, storePassword, keyAlias and keyPassword. Without it, release
+// builds fall back to the debug key, whose fingerprint differs per machine.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+// Google Maps/Navigation key: the GOOGLE_NAVIGATION_ANDROID_KEY environment
+// variable (CI), else android/secrets.properties (git-ignored, local builds).
+// The key is restricted to com.saurimart.rider and the signing SHA-1s.
+val secretProperties = Properties().apply {
+    val file = rootProject.file("secrets.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val navigationKey: String = providers.environmentVariable("GOOGLE_NAVIGATION_ANDROID_KEY")
+    .orElse(secretProperties.getProperty("GOOGLE_NAVIGATION_ANDROID_KEY") ?: "")
+    .get()
+
 android {
     namespace = "com.saurimart.saurimart_rider"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 and androidx.core 1.19 need API 37 to
+    // compile. This only changes compile-time APIs; targetSdk/minSdk are unchanged.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.saurimart.saurimart_rider"
+        // Matches the published SauriMart Rider app and its Firebase registration.
+        // The namespace above can differ: it only names the Kotlin package and R class.
+        applicationId = "com.saurimart.rider"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
+        manifestPlaceholders["navigationKey"] = navigationKey
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -29,13 +64,27 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (keystoreProperties.containsKey("storeFile")) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
         }
     }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
+        }
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }
 
 kotlin {

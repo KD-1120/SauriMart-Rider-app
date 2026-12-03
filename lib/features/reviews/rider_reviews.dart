@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/widgets/rider_page_header.dart';
 
 class RiderReview {
   const RiderReview({required this.rating, required this.date, this.comment})
@@ -12,67 +13,108 @@ class RiderReview {
 }
 
 class RiderReviews extends StatelessWidget {
-  const RiderReviews({super.key, this.reviews = const []});
+  const RiderReviews({
+    super.key,
+    this.reviews = const [],
+    this.totalCount,
+    this.overallAverage,
+  });
 
   final List<RiderReview> reviews;
+  final int? totalCount;
+  final double? overallAverage;
 
   @override
   Widget build(BuildContext context) {
     final ordered = [...reviews]..sort((a, b) => b.date.compareTo(a.date));
-    final average = reviews.isEmpty
-        ? null
-        : reviews.fold<int>(0, (sum, review) => sum + review.rating) /
-              reviews.length;
+    final average =
+        overallAverage ??
+        (reviews.isEmpty
+            ? null
+            : reviews.fold<int>(0, (sum, review) => sum + review.rating) /
+                  reviews.length);
     return Scaffold(
-      appBar: AppBar(backgroundColor: riderSurface),
+      appBar: const RiderHeaderBar(),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Reviews',
-                style: TextStyle(
-                  fontFamily: 'Boing',
-                  fontSize: 32,
-                  color: riderInk,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Ratings from customers on your deliveries.',
-                style: TextStyle(color: riderInk),
-              ),
-              const SizedBox(height: 20),
-              _RatingSummary(average: average, count: reviews.length),
-              const SizedBox(height: 24),
-              const Text(
-                'Review Details',
-                style: TextStyle(
-                  fontFamily: 'Boing',
-                  fontSize: 22,
-                  color: riderInk,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: ordered.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'No reviews yet.',
-                          style: TextStyle(color: Color(0xFF526581)),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        itemCount: ordered.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, index) =>
-                            _ReviewCard(review: ordered[index]),
+          child: NestedScrollView(
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Reviews',
+                      style: TextStyle(
+                        fontFamily: 'Boing',
+                        fontSize: 32,
+                        color: riderInk,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Ratings from customers on your deliveries.',
+                      style: TextStyle(color: riderInk),
+                    ),
+                    const SizedBox(height: 20),
+                    _RatingSummary(
+                      average: average,
+                      count: totalCount ?? reviews.length,
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Rating breakdown',
+                            style: TextStyle(
+                              fontFamily: 'Boing',
+                              fontSize: 20,
+                              color: riderInk,
+                            ),
+                          ),
+                        ),
+                        if (totalCount != null && totalCount! > reviews.length)
+                          Text(
+                            'Latest ${reviews.length}',
+                            style: const TextStyle(
+                              color: Color(0xFF526581),
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _RatingBreakdown(reviews: reviews),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Review Details',
+                      style: TextStyle(
+                        fontFamily: 'Boing',
+                        fontSize: 22,
+                        color: riderInk,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ),
               ),
             ],
+            body: ordered.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No reviews yet.',
+                      style: TextStyle(color: Color(0xFF526581)),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    itemCount: ordered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (_, index) =>
+                        _ReviewCard(review: ordered[index]),
+                  ),
           ),
         ),
       ),
@@ -123,14 +165,19 @@ class _RatingSummary extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.workspace_premium_outlined,
-                color: Color(0xFFFFA000),
-                size: 32,
+              Image.asset(
+                'assets/brand/review-medal.webp',
+                width: 36,
+                height: 36,
+                excludeFromSemantics: true,
               ),
               const SizedBox(height: 6),
               Text(
-                count == 0 ? 'Your ratings' : 'Your feedback',
+                count == 0
+                    ? 'Your ratings'
+                    : (average != null && average! >= 4.5
+                          ? 'Excellent work!'
+                          : 'Your feedback'),
                 style: const TextStyle(
                   fontFamily: 'Boing',
                   color: Colors.white,
@@ -146,6 +193,76 @@ class _RatingSummary extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    ),
+  );
+}
+
+class _RatingBreakdown extends StatelessWidget {
+  const _RatingBreakdown({required this.reviews});
+  final List<RiderReview> reviews;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: riderBorder),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      children: [
+        for (var rating = 5; rating >= 1; rating--)
+          Builder(
+            builder: (context) {
+              final count = reviews
+                  .where((review) => review.rating == rating)
+                  .length;
+              final fraction = reviews.isEmpty ? 0.0 : count / reviews.length;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Text(
+                      '$rating',
+                      style: const TextStyle(
+                        color: riderInk,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 17,
+                      color: Color(0xFFFFA000),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: fraction,
+                          minHeight: 7,
+                          backgroundColor: const Color(0xFFE2E8F0),
+                          color: riderAccent,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 58,
+                      child: Text(
+                        '$count (${(fraction * 100).round()}%)',
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF526581),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
       ],
     ),
   );

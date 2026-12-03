@@ -1,12 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_money.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/sauri_map.dart';
 import '../home/rider_dashboard.dart';
 import 'rider_delivery_offer.dart';
 
@@ -16,13 +14,11 @@ class RiderAvailableDeliveries extends StatefulWidget {
     required this.requests,
     required this.onViewOffer,
     this.onRefresh,
-    this.tileLayer,
   });
   final ValueListenable<List<DeliveryRequest>> requests;
   final Future<DeliveryOfferResult?> Function(DeliveryRequest request)
   onViewOffer;
   final Future<void> Function()? onRefresh;
-  final Widget? tileLayer;
 
   @override
   State<RiderAvailableDeliveries> createState() =>
@@ -30,7 +26,6 @@ class RiderAvailableDeliveries extends StatefulWidget {
 }
 
 class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
-  final _map = MapController();
   final _sheet = DraggableScrollableController();
   String? _selectedId;
   DeliveryRequest? _selectedObject;
@@ -39,12 +34,11 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
 
   @override
   void dispose() {
-    _map.dispose();
     _sheet.dispose();
     super.dispose();
   }
 
-  LatLng? _point(double? lat, double? lng) {
+  (double, double)? _point(double? lat, double? lng) {
     if (lat == null ||
         lng == null ||
         !lat.isFinite ||
@@ -54,13 +48,50 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
         (lat == 0 && lng == 0)) {
       return null;
     }
-    return LatLng(lat, lng);
+    return (lat, lng);
   }
 
-  LatLng? _pickup(DeliveryRequest item) =>
+  (double, double)? _pickup(DeliveryRequest item) =>
       _point(item.pickupLatitude, item.pickupLongitude);
-  LatLng? _dropoff(DeliveryRequest item) =>
+  (double, double)? _dropoff(DeliveryRequest item) =>
       _point(item.dropoffLatitude, item.dropoffLongitude);
+
+  /// Pins for the offers on the map; a selected offer shows only its own
+  /// pickup and drop-off, so the camera fits that trip.
+  List<SauriMapPin> _pins(List<DeliveryRequest> visible) {
+    final selected = [for (final item in visible) if (_selected(item)) item];
+    final shown = selected.isEmpty ? visible : selected;
+    return [
+      for (var i = 0; i < shown.length; i++) ...[
+        if (_pickup(shown[i]) case final p?)
+          SauriMapPin(
+            id: 'p:${shown[i].id ?? i}',
+            latitude: p.$1,
+            longitude: p.$2,
+            kind: SauriPinKind.pickup,
+            title: 'Pickup: ${shown[i].merchant}',
+          ),
+        if (_dropoff(shown[i]) case final d?)
+          SauriMapPin(
+            id: 'd:${shown[i].id ?? i}',
+            latitude: d.$1,
+            longitude: d.$2,
+            kind: SauriPinKind.dropoff,
+            title: 'Drop-off: ${shown[i].merchant}',
+          ),
+      ],
+    ];
+  }
+
+  void _pinTapped(String pinId, List<DeliveryRequest> visible) {
+    final key = pinId.substring(2);
+    for (var i = 0; i < visible.length; i++) {
+      if ((visible[i].id ?? '$i') == key) {
+        _select(visible[i]);
+        return;
+      }
+    }
+  }
   bool _hasLocation(DeliveryRequest item) =>
       _pickup(item) != null || _dropoff(item) != null;
   bool _selected(DeliveryRequest item) => item.id != null
@@ -72,8 +103,6 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
       _selectedId = item.id;
       _selectedObject = item;
     });
-    final point = _pickup(item) ?? _dropoff(item);
-    if (point != null) _map.move(point, 13);
   }
 
   Future<void> _view(DeliveryRequest request) async {
@@ -143,112 +172,47 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
             Positioned.fill(
               child: points.isEmpty
                   ? _mapUnavailable(requests.isEmpty)
-                  : FlutterMap(
-                      mapController: _map,
-                      options: MapOptions(
-                        initialCameraFit: CameraFit.coordinates(
-                          coordinates: points,
-                          padding: const EdgeInsets.fromLTRB(48, 50, 48, 220),
-                          maxZoom: 14,
-                        ),
-                        minZoom: 3,
-                        maxZoom: 18,
+                  // Google Maps (same SDK and key as in-app navigation); it
+                  // draws its own attribution.
+                  : SauriMap(
+                      pins: _pins(visible),
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.sizeOf(context).height * 0.46,
+                        top: 50,
                       ),
-                      children: [
-                        widget.tileLayer ??
-                            TileLayer(
-                              urlTemplate: const String.fromEnvironment(
-                                'MAP_TILE_URL',
-                                defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              ),
-                              userAgentPackageName: 'com.saurimart.rider',
-                              maxNativeZoom: 19,
-                            ),
-                        MarkerLayer(
-                          markers: [
-                            for (final item in visible) ...[
-                              if (_pickup(item) case final point?)
-                                Marker(
-                                  point: point,
-                                  width: 46,
-                                  height: 50,
-                                  child: _marker(item, pickup: true),
-                                ),
-                              if (_dropoff(item) case final point?)
-                                Marker(
-                                  point: point,
-                                  width: 40,
-                                  height: 45,
-                                  child: _marker(item, pickup: false),
-                                ),
-                            ],
-                          ],
-                        ),
-                      ],
+                      onPinTap: (id) => _pinTapped(id, visible),
                     ),
             ),
             if (points.isNotEmpty)
               Positioned(
                 top: 8,
                 left: 8,
-                right: 8,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'Locations are approximate',
-                        style: TextStyle(color: riderInk, fontSize: 11),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => launchUrl(
-                        Uri.parse('https://www.openstreetmap.org/copyright'),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          '© OpenStreetMap contributors',
-                          style: TextStyle(color: riderInk, fontSize: 11),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'Locations are approximate',
+                    style: TextStyle(color: riderInk, fontSize: 11),
+                  ),
                 ),
               ),
             if (points.isNotEmpty)
               Positioned(
                 right: 12,
-                top: 50,
+                top: 8,
                 child: IconButton.filled(
                   tooltip: 'Show all delivery locations',
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: riderInk,
                   ),
-                  onPressed: () => _map.fitCamera(
-                    CameraFit.coordinates(
-                      coordinates: points,
-                      padding: const EdgeInsets.fromLTRB(48, 50, 48, 220),
-                      maxZoom: 14,
-                    ),
-                  ),
+                  onPressed: () => setState(() {
+                    _selectedId = null;
+                    _selectedObject = null;
+                  }),
                   icon: const Icon(Icons.center_focus_strong),
                 ),
               ),
@@ -421,28 +385,6 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
             ),
           ],
         ),
-      ),
-    ),
-  );
-
-  Widget _marker(DeliveryRequest item, {required bool pickup}) => Tooltip(
-    message: '${pickup ? 'Pickup' : 'Drop-off'}: ${item.merchant}',
-    child: GestureDetector(
-      onTap: () => _select(item),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(
-            Icons.location_pin,
-            size: _selected(item) ? 46 : 40,
-            color: _selected(item) ? riderAccent : riderInk,
-          ),
-          if (pickup)
-            Positioned(
-              top: 8,
-              child: Icon(item.icon, color: Colors.white, size: 16),
-            ),
-        ],
       ),
     ),
   );

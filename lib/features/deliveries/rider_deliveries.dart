@@ -1,4 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide NavigationDestination;
+import 'package:saurimart_navigation/saurimart_navigation.dart';
+
+import '../navigation/delivery_navigation.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
@@ -9,6 +12,27 @@ const _orange = riderAccent;
 const _muted = Color(0xFF526581);
 
 enum DeliveryStatus { active, completed, canceled }
+
+String _statusLabel(DeliveryStatus status) => switch (status) {
+  DeliveryStatus.active => 'Active',
+  DeliveryStatus.completed => 'Completed',
+  DeliveryStatus.canceled => 'Cancelled',
+};
+
+NavigationPoint? deliveryPoint(Object? lat, Object? lng) {
+  final a = double.tryParse(lat?.toString() ?? ''),
+      b = double.tryParse(lng?.toString() ?? '');
+  if (a == null ||
+      b == null ||
+      !a.isFinite ||
+      !b.isFinite ||
+      a.abs() > 90 ||
+      b.abs() > 180 ||
+      (a == 0 && b == 0)) {
+    return null;
+  }
+  return NavigationPoint(a, b);
+}
 
 class DeliveryItem {
   const DeliveryItem({
@@ -21,6 +45,8 @@ class DeliveryItem {
     this.details,
     this.serverStatus,
     this.batchId,
+    this.pickupPoint,
+    this.dropoffPoint,
   });
   final String id;
   final String pickup;
@@ -31,6 +57,7 @@ class DeliveryItem {
   final DeliveryDetails? details;
   final String? serverStatus;
   final String? batchId;
+  final NavigationPoint? pickupPoint, dropoffPoint;
 }
 
 class RiderDeliveries extends StatefulWidget {
@@ -40,12 +67,16 @@ class RiderDeliveries extends StatefulWidget {
     this.onRefresh,
     this.pendingBids = const [],
     this.onProgress,
+    this.loadEarnings,
+    this.onOpenActiveDelivery,
   });
   final List<DeliveryItem> deliveries;
   final Future<void> Function()? onRefresh;
   final List<Widget> pendingBids;
   final Future<void> Function(DeliveryItem item, String action, String? pin)?
   onProgress;
+  final Future<String?> Function(String deliveryId)? loadEarnings;
+  final ValueChanged<String>? onOpenActiveDelivery;
 
   @override
   State<RiderDeliveries> createState() => _RiderDeliveriesState();
@@ -86,7 +117,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
     final items = widget.deliveries
         .where((item) => item.status == _status)
         .toList();
-    final statusName = _status.name;
+    final statusName = _statusLabel(_status).toLowerCase();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -134,7 +165,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '${status.name[0].toUpperCase()}${status.name.substring(1)}',
+                            _statusLabel(status),
                             style: TextStyle(
                               color: _status == status ? Colors.white : _muted,
                               fontWeight: FontWeight.w500,
@@ -208,38 +239,101 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
           for (final item in items)
             _DeliveryCard(
               item: item,
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => RiderDeliveryDetails(
-                    progressAction: switch (item.serverStatus) {
-                      'ASSIGNED' => 'pickup',
-                      'PICKED_UP' => 'transit',
-                      'IN_TRANSIT' => 'complete',
-                      _ => null,
-                    },
-                    onProgress: widget.onProgress == null
-                        ? null
-                        : (action, pin) =>
-                              widget.onProgress!(item, action, pin),
-                    batchPickup: item.batchId != null,
-                    details:
-                        item.details ??
-                        DeliveryDetails(
-                          status: item.status == DeliveryStatus.completed
-                              ? 'Delivery Completed'
-                              : item.status == DeliveryStatus.canceled
-                              ? 'Delivery Canceled'
-                              : 'Active Delivery',
-                          orderId: item.id,
-                          pickup: item.pickup,
-                          dropoff: item.dropoff,
-                          date: item.date,
-                          earnings: item.amount,
-                          totalEarned: item.amount,
-                        ),
+              onTap: () {
+                if (item.status == DeliveryStatus.active &&
+                    widget.onOpenActiveDelivery != null) {
+                  widget.onOpenActiveDelivery!(item.id);
+                  return;
+                }
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (context) => FutureBuilder<String?>(
+                      future: item.status == DeliveryStatus.completed
+                          ? widget.loadEarnings?.call(item.id)
+                          : null,
+                      builder: (context, snapshot) => RiderDeliveryDetails(
+                        onPickupNavigation:
+                            item.serverStatus == 'ASSIGNED' &&
+                                item.pickupPoint != null
+                            ? () => openDeliveryNavigation(
+                                context,
+                                NavigationDestination(
+                                  point: item.pickupPoint!,
+                                  label: item.pickup,
+                                ),
+                                deliveryId: item.id,
+                                pickup: true,
+                              )
+                            : null,
+                        onDropoffNavigation:
+                            [
+                                  'PICKED_UP',
+                                  'IN_TRANSIT',
+                                ].contains(item.serverStatus) &&
+                                item.dropoffPoint != null
+                            ? () => openDeliveryNavigation(
+                                context,
+                                NavigationDestination(
+                                  point: item.dropoffPoint!,
+                                  label: item.dropoff,
+                                ),
+                                deliveryId: item.id,
+                                pickup: false,
+                              )
+                            : null,
+                        onBatchNavigation:
+                            item.batchId != null &&
+                                (item.dropoffPoint ?? item.pickupPoint) !=
+                                    null &&
+                                [
+                                  'ASSIGNED',
+                                  'PICKED_UP',
+                                  'IN_TRANSIT',
+                                ].contains(item.serverStatus)
+                            ? () => openDeliveryNavigation(
+                                context,
+                                NavigationDestination(
+                                  point: item.dropoffPoint ?? item.pickupPoint!,
+                                  label: 'All batch stops',
+                                ),
+                                deliveryId: item.id,
+                                pickup: item.serverStatus == 'ASSIGNED',
+                                batchId: item.batchId,
+                              )
+                            : null,
+                        progressAction: switch (item.serverStatus) {
+                          'ASSIGNED' => 'pickup',
+                          'PICKED_UP' => 'transit',
+                          'IN_TRANSIT' => 'complete',
+                          _ => null,
+                        },
+                        onProgress: widget.onProgress == null
+                            ? null
+                            : (action, pin) =>
+                                  widget.onProgress!(item, action, pin),
+                        batchPickup: item.batchId != null,
+                        details: (snapshot.data != null && item.details != null)
+                            ? item.details!.withEarnings(snapshot.data)
+                            : item.details ??
+                                  DeliveryDetails(
+                                    status:
+                                        item.status == DeliveryStatus.completed
+                                        ? 'Delivery Completed'
+                                        : item.status == DeliveryStatus.canceled
+                                        ? 'Delivery Canceled'
+                                        : 'Active Delivery',
+                                    orderId: item.id,
+                                    pickup: item.pickup,
+                                    dropoff: item.dropoff,
+                                    date: item.date,
+                                    earnings: item.amount,
+                                    totalEarned: item.amount,
+                                  ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
         ],
         if (widget.pendingBids.isNotEmpty) ...[
@@ -288,7 +382,7 @@ class _DeliveryCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Delivery #${item.id}',
+                      'Delivery #${item.id.length > 8 ? '${item.id.substring(0, 8)}…' : item.id}',
                       style: const TextStyle(
                         color: _navy,
                         fontSize: 16,
@@ -296,22 +390,17 @@ class _DeliveryCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8F3EF),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${item.status.name[0].toUpperCase()}${item.status.name.substring(1)}',
-                      style: const TextStyle(
-                        color: _orange,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 12,
-                      ),
+                  const SizedBox(width: 12),
+                  Text(
+                    _statusLabel(item.status),
+                    style: TextStyle(
+                      color: switch (item.status) {
+                        DeliveryStatus.completed => const Color(0xFF13833D),
+                        DeliveryStatus.canceled => const Color(0xFFD32F2F),
+                        DeliveryStatus.active => _orange,
+                      },
+                      fontWeight: FontWeight.w500,
+                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -319,7 +408,7 @@ class _DeliveryCard extends StatelessWidget {
               if (item.date != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  item.date!,
+                  _displayDate(context, item.date!),
                   style: const TextStyle(color: _muted, fontSize: 13),
                 ),
               ],
@@ -349,6 +438,18 @@ class _DeliveryCard extends StatelessWidget {
       ),
     ),
   );
+
+  String _displayDate(BuildContext context, String value) {
+    final parsed = DateTime.tryParse(value)?.toLocal();
+    if (parsed == null) return value;
+    final localizations = MaterialLocalizations.of(context);
+    final date = localizations.formatMediumDate(parsed);
+    final time = localizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(parsed),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    return '$date · $time';
+  }
 
   Widget _stop(IconData icon, Color color, String label, String value) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,

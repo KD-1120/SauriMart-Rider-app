@@ -3,6 +3,94 @@ import 'package:saurimart_rider/features/home/server_rider_home.dart';
 import 'package:saurimart_rider/features/deliveries/rider_deliveries.dart';
 
 void main() {
+  test('matches credited delivery earnings by delivery id', () {
+    final data = RiderHomeData.fromResponses([
+      {'country': 'GH'},
+      {
+        'currency': 'GHS',
+        'balance': 0,
+        'min_withdrawal': 100,
+        'transactions': [
+          {
+            'id': 'tx-1',
+            'type': 'CREDIT',
+            'reason': 'DELIVERY_EARNINGS',
+            'delivery_id': 'delivery-1',
+            'amount': 16.69,
+            'created_at': '2026-01-01T12:00:00Z',
+          },
+          {
+            'id': 'tx-2',
+            'type': 'CREDIT',
+            'reason': 'DELIVERY_EARNINGS',
+            'delivery_id': 'other',
+            'amount': 20,
+            'created_at': '2026-01-01T12:00:00Z',
+          },
+        ],
+      },
+      {
+        'earnings': [0, 0, 0, 0, 0, 0, 0],
+      },
+      {'data': []},
+      {
+        'data': [
+          {
+            'id': 'delivery-1',
+            'status': 'DELIVERED',
+            'order_items': [
+              {'name': 'Rice', 'quantity': 2},
+              {'name': 'Water', 'quantity': 1},
+            ],
+          },
+        ],
+      },
+      {'data': []},
+    ]);
+    expect(data.deliveries.single.details!.earnings, 'GH₵16.69');
+    expect(data.deliveries.single.details!.totalEarned, 'GH₵16.69');
+    expect(data.deliveries.single.details!.itemCount, 3);
+    expect(data.deliveries.single.details!.items, ['2 × Rice', '1 × Water']);
+  });
+  test('uses the balance when available is absent', () {
+    final data = RiderHomeData.fromResponses([
+      {'country': 'GH'},
+      {
+        'currency': 'GHS',
+        'balance': '31.15',
+        'min_withdrawal': 100,
+        'transactions': [],
+      },
+      {
+        'earnings': [0, 0, 0, 0, 0, 0, 0],
+      },
+      {'data': []},
+      {'data': []},
+      {'data': []},
+    ]);
+    expect(data.earnings.balancePesewas, 3115);
+  });
+  test('does not replace an invalid available balance with balance', () {
+    expect(
+      () => RiderHomeData.fromResponses([
+        {'country': 'GH'},
+        {
+          'currency': 'GHS',
+          'available': null,
+          'balance': 31,
+          'min_withdrawal': 100,
+          'transactions': [],
+        },
+        {
+          'earnings': [0, 0, 0, 0, 0, 0, 0],
+        },
+        {'data': []},
+        {'data': []},
+        {'data': []},
+      ]),
+      throwsFormatException,
+    );
+  });
   test(
     'maps live rider, wallet and delivery responses without sample data',
     () {
@@ -13,6 +101,12 @@ void main() {
           'phone': '+233123456789',
           'country': 'GH',
           'kyc_status': 'APPROVED',
+          'id_type': 'NATIONAL_ID',
+          'id_number': 'GHA-123456789-1',
+          'id_image_url': 'https://example.test/document',
+          'kyc_submitted_at': '2026-08-10T12:00:00Z',
+          'kyc_reviewed_at': '2026-08-11T12:00:00Z',
+          'vehicle_type': 'MOTORCYCLE',
           'completed_deliveries': 4,
           'payout_method_type': 'MOBILE_MONEY',
           'payout_method_verified': true,
@@ -82,6 +176,12 @@ void main() {
       expect(data.deliveries.single.batchId, 'batch-1');
       expect(data.reviews.single.rating, 5);
       expect(data.identityVerified, isTrue);
+      expect(data.vehicleAdded, isTrue);
+      expect(data.verifiedIdentityDetails?.idNumber, 'GHA-123456789-1');
+      expect(
+        data.verifiedIdentityDetails?.verifiedAt,
+        DateTime.utc(2026, 8, 11, 12),
+      );
     },
   );
 

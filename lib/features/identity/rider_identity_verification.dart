@@ -8,6 +8,7 @@ import 'package:trueface_liveness/trueface_liveness.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_dropdown.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import 'identity_verification_service.dart';
 
 typedef IdentityLivenessRunner = Future<Uint8List?> Function(
@@ -18,9 +19,16 @@ class VerifiedIdentityDetails {
   const VerifiedIdentityDetails({
     required this.documentType,
     required this.idNumber,
+    this.fullName,
+    this.submittedAt,
+    this.verifiedAt,
+    this.frontUrl,
+    this.backUrl,
   });
   final String documentType;
   final String idNumber;
+  final String? fullName, frontUrl, backUrl;
+  final DateTime? submittedAt, verifiedAt;
 }
 
 class RiderIdentityVerification extends StatefulWidget {
@@ -51,6 +59,7 @@ class RiderIdentityVerification extends StatefulWidget {
 
 class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
   final _number = TextEditingController();
+  final _verifiedDetailsKey = GlobalKey();
   IdentityCountry _country = IdentityCountry.ghana;
   Uint8List? _front, _back, _selfie;
   bool _busy = false;
@@ -176,7 +185,7 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(backgroundColor: riderSurface, title: const Text('')),
+    appBar: const RiderHeaderBar(),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 30),
@@ -241,19 +250,138 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
     ),
   );
 
+  String _maskedId(String value) {
+    final text = value.trim();
+    if (text.isEmpty || text == 'Not available') return 'Not available';
+    if (text.length <= 4) return '••••';
+    return '•••• ${text.substring(text.length - 4)}';
+  }
+
+  String _maskedName(String? value) {
+    final parts = (value ?? '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty);
+    if (parts.isEmpty) return 'Not available';
+    return parts
+        .map((part) => '${part.substring(0, 1)}${part.length > 1 ? '•••' : ''}')
+        .join(' ');
+  }
+
+  String _verifiedDate(DateTime? date) {
+    if (date == null) return 'Not available';
+    final local = date.toLocal();
+    final labels = MaterialLocalizations.of(context);
+    return '${labels.formatMediumDate(local)} · ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
+  }
+
+  Widget _identityRow(IconData icon, String title, String value) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: CircleAvatar(
+      backgroundColor: const Color(0xFFEAF0F7),
+      child: Icon(icon, color: riderInk, size: 20),
+    ),
+    title: Text(
+      title,
+      style: const TextStyle(color: Color(0xFF526581), fontSize: 12),
+    ),
+    subtitle: Text(
+      value,
+      style: const TextStyle(color: riderInk, fontWeight: FontWeight.w600),
+    ),
+  );
+
+  void _viewIdentity(String? url) {
+    if (widget.onViewDocument != null) {
+      widget.onViewDocument!();
+      return;
+    }
+    final uri = url == null ? null : Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Uploaded document'),
+        content: Image.network(
+          uri.toString(),
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) =>
+              const Text('Unable to load the document. Please try again.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _documentCard(String label, String? url) => Container(
+    margin: const EdgeInsets.only(top: 10),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      border: Border.all(color: riderBorder),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        Image.asset(
+          'assets/brand/identity-card-thumb.webp',
+          width: 60,
+          height: 48,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: riderInk,
+                ),
+              ),
+              const Text(
+                'Verified',
+                style: TextStyle(color: Color(0xFF13833D), fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        if (widget.onViewDocument != null ||
+            (Uri.tryParse(url ?? '')?.scheme == 'https'))
+          TextButton.icon(
+            onPressed: () => _viewIdentity(url),
+            icon: const Icon(Icons.visibility_outlined),
+            label: const Text('View'),
+          ),
+      ],
+    ),
+  );
+
   List<Widget> _verified() => [
     _title('Identity Verification'),
+    const SizedBox(height: 6),
+    const Text(
+      'Verify your identity to keep your rider account active.',
+      style: TextStyle(color: Color(0xFF526581)),
+    ),
     const SizedBox(height: 20),
     Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: const Color(0xFFE3F7E9),
         borderRadius: BorderRadius.circular(12),
       ),
       child: const Row(
         children: [
-          Icon(Icons.check_circle, color: Color(0xFF009B43), size: 30),
-          SizedBox(width: 14),
+          Icon(Icons.verified_rounded, color: Color(0xFF159B42), size: 42),
+          SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,11 +391,13 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
                   style: TextStyle(
                     fontFamily: 'Boing',
                     color: riderInk,
-                    fontSize: 18,
+                    fontSize: 20,
                   ),
                 ),
-                SizedBox(height: 3),
-                Text('Your identity has been submitted and verified.'),
+                SizedBox(height: 4),
+                Text(
+                  'Your identity has been verified and your account is all set.',
+                ),
               ],
             ),
           ),
@@ -275,74 +405,122 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
       ),
     ),
     const SizedBox(height: 24),
-    const Text(
-      'Verification Details',
-      style: TextStyle(fontFamily: 'Boing', color: riderInk, fontSize: 19),
-    ),
-    const SizedBox(height: 10),
     Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      key: _verifiedDetailsKey,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: riderBorder),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.badge_outlined, color: riderInk),
-            title: const Text('Document Type'),
-            subtitle: Text(
-              widget.verifiedDetails?.documentType ?? 'Not available',
+          const Text(
+            'Verification Details',
+            style: TextStyle(
+              fontFamily: 'Boing',
+              color: riderInk,
+              fontSize: 19,
             ),
           ),
-          const Divider(height: 1),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.tag, color: riderInk),
-            title: const Text('ID Number'),
-            subtitle: Text(widget.verifiedDetails?.idNumber ?? 'Not available'),
+          _identityRow(
+            Icons.person_outline,
+            'Full Name',
+            _maskedName(widget.verifiedDetails?.fullName),
           ),
           const Divider(height: 1),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.description_outlined, color: riderInk),
-            title: const Text('Uploaded Document'),
-            trailing: widget.onViewDocument == null
-                ? null
-                : OutlinedButton.icon(
-                    onPressed: widget.onViewDocument,
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('View'),
-                  ),
+          _identityRow(
+            Icons.badge_outlined,
+            'Document Type',
+            widget.verifiedDetails?.documentType ?? 'Not available',
+          ),
+          const Divider(height: 1),
+          _identityRow(
+            Icons.tag,
+            'ID Number',
+            _maskedId(widget.verifiedDetails?.idNumber ?? ''),
+          ),
+          const Divider(height: 1),
+          _identityRow(
+            Icons.calendar_today_outlined,
+            'Submitted On',
+            _verifiedDate(widget.verifiedDetails?.submittedAt),
+          ),
+          const Divider(height: 1),
+          _identityRow(
+            Icons.event_available_outlined,
+            'Verified On',
+            _verifiedDate(widget.verifiedDetails?.verifiedAt),
           ),
         ],
       ),
     ),
-    const SizedBox(height: 28),
+    const SizedBox(height: 16),
+    Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: riderBorder),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Uploaded Document',
+            style: TextStyle(
+              fontFamily: 'Boing',
+              color: riderInk,
+              fontSize: 19,
+            ),
+          ),
+          if (widget.verifiedDetails?.frontUrl != null ||
+              widget.onViewDocument != null)
+            _documentCard(
+              '${widget.verifiedDetails?.documentType ?? 'Identity document'} (Front)',
+              widget.verifiedDetails?.frontUrl,
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text('Document image is not available.'),
+            ),
+          if (widget.verifiedDetails?.backUrl != null)
+            _documentCard(
+              '${widget.verifiedDetails?.documentType ?? 'Identity document'} (Back)',
+              widget.verifiedDetails?.backUrl,
+            ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 22),
+    _button('Update Information', () {
+      if (widget.onContactSupport != null) {
+        widget.onContactSupport!();
+      } else {
+        showRiderNotice(
+          context,
+          title: 'Contact support',
+          message: 'To update verified identity information, open Account and raise a support ticket.',
+        );
+      }
+    }, icon: Icons.edit_outlined),
+    const SizedBox(height: 10),
     SizedBox(
       height: 52,
       child: OutlinedButton.icon(
-        onPressed:
-            widget.onContactSupport ??
-            () => showDialog<void>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Contact Support'),
-                content: const Text(
-                  'Support will be available when your account is connected.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-        icon: const Icon(Icons.headset_mic_outlined),
-        label: const Text('Contact Support'),
+        onPressed: () {
+          final target = _verifiedDetailsKey.currentContext;
+          if (target != null) {
+            Scrollable.ensureVisible(
+              target,
+              duration: const Duration(milliseconds: 300),
+            );
+          }
+        },
+        icon: const Icon(Icons.visibility_outlined),
+        label: const Text('Review Details'),
       ),
     ),
   ];

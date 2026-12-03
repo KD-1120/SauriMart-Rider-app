@@ -11,7 +11,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: RiderHome(onNotificationPreferencesChanged: (_) {})),
       );
-      await tester.tap(find.text('Profile'));
+      await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();

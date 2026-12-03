@@ -26,8 +26,13 @@ void main() {
       Icons.calendar_month,
       Icons.person,
     ]);
-    for (final label in ['Earnings', 'Deliveries', 'Profile', 'Home']) {
-      await tester.tap(find.text(label));
+    for (final label in ['Earnings', 'Deliveries', 'Account', 'Home']) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(label),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: label);
     }
@@ -51,8 +56,13 @@ void main() {
     await tester.pumpWidget(app(const RiderHome()));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'Home');
-    for (final label in ['Earnings', 'Deliveries', 'Profile']) {
-      await tester.tap(find.text(label));
+    for (final label in ['Earnings', 'Deliveries', 'Account']) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(label),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: label);
     }

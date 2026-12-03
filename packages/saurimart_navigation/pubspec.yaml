@@ -4,3 +4,9 @@ version: 0.1.0
 publish_to: none
 environment:
   sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  maplibre_gl: ^0.28.1
+  flutter_tts: ^4.2.5
+  material_ui: any

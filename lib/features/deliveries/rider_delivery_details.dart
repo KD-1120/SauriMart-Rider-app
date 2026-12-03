@@ -29,6 +29,19 @@ class DeliveryDetails {
       totalEarned;
   final int? itemCount;
   final List<String> items;
+
+  DeliveryDetails withEarnings(String? value) => DeliveryDetails(
+    status: status,
+    date: date,
+    orderId: orderId,
+    pickup: pickup,
+    dropoff: dropoff,
+    deliveryTime: deliveryTime,
+    earnings: value,
+    totalEarned: value,
+    itemCount: itemCount,
+    items: items,
+  );
 }
 
 class RiderDeliveryDetails extends StatelessWidget {
@@ -37,6 +50,7 @@ class RiderDeliveryDetails extends StatelessWidget {
     required this.details,
     this.onPickupNavigation,
     this.onDropoffNavigation,
+    this.onBatchNavigation,
     this.onGetHelp,
     this.progressAction,
     this.onProgress,
@@ -44,6 +58,9 @@ class RiderDeliveryDetails extends StatelessWidget {
   });
   final DeliveryDetails details;
   final VoidCallback? onPickupNavigation, onDropoffNavigation, onGetHelp;
+
+  /// Multi-stop guidance through every remaining stop of the batch.
+  final VoidCallback? onBatchNavigation;
   final String? progressAction;
   final Future<void> Function(String action, String? pin)? onProgress;
   final bool batchPickup;
@@ -354,6 +371,19 @@ class RiderDeliveryDetails extends StatelessWidget {
                           label: 'Delivery Time',
                           value: details.deliveryTime,
                         ),
+                        if (onBatchNavigation != null) ...[
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: onBatchNavigation,
+                              icon: const Icon(Icons.alt_route),
+                              label: const Text(
+                                'Navigate all stops in this batch',
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

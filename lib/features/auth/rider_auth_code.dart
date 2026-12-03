@@ -30,6 +30,7 @@ class RiderVerifyCode extends StatelessWidget {
     this.registration = false,
     this.resetToken,
     this.country,
+    this.emailSent = true,
   });
 
   final String? email;
@@ -37,6 +38,7 @@ class RiderVerifyCode extends StatelessWidget {
   final String? resetToken;
   final bool registration;
   final String? country;
+  final bool emailSent;
 
   @override
   Widget build(BuildContext context) => _AuthCodeForm(
@@ -46,6 +48,7 @@ class RiderVerifyCode extends StatelessWidget {
     resetToken: resetToken,
     registration: registration,
     country: country,
+    emailSent: emailSent,
   );
 }
 
@@ -57,6 +60,7 @@ class _AuthCodeForm extends StatefulWidget {
     this.resetToken,
     this.registration = false,
     this.country,
+    this.emailSent = true,
   });
 
   final bool verify;
@@ -65,6 +69,7 @@ class _AuthCodeForm extends StatefulWidget {
   final String? resetToken;
   final bool registration;
   final String? country;
+  final bool emailSent;
 
   @override
   State<_AuthCodeForm> createState() => _AuthCodeFormState();
@@ -75,6 +80,43 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
   final _email = TextEditingController();
   String _code = '';
   bool _busy = false;
+  bool _emailSent = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailSent = widget.emailSent;
+  }
+
+  Future<void> _resend() async {
+    final token = widget.otpToken;
+    if (_busy || token == null) return;
+    setState(() => _busy = true);
+    try {
+      await RiderSession.instance.publicPost('/rider/auth/resend-email-code', {
+        'token': token,
+      });
+      if (mounted) {
+        setState(() => _emailSent = true);
+        showRiderNotice(
+          context,
+          title: 'Code sent',
+          message: 'Check your email for a new verification code.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        showRiderNotice(
+          context,
+          type: RiderNoticeType.error,
+          title: 'Could not send code',
+          message: 'Please try again. If the verification session expired, start again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -292,8 +334,10 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                   const SizedBox(height: 14),
                                   Text(
                                     verify
-                                        ? (widget.email == null ||
-                                                  widget.email!.isEmpty
+                                        ? (!_emailSent
+                                              ? 'We could not send your code. Try sending it again.'
+                                              : widget.email == null ||
+                                                    widget.email!.isEmpty
                                               ? 'Enter your six-digit verification code.'
                                               : 'Enter the verification code for ${widget.email}.')
                                         : "Enter the email address linked to your account and we’ll send you a verification code.",
@@ -305,6 +349,11 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                     ),
                                   ),
                                   const SizedBox(height: 28),
+                                  if (verify && widget.otpToken != null)
+                                    TextButton(
+                                      onPressed: _busy ? null : _resend,
+                                      child: const Text('Resend email code'),
+                                    ),
                                   Form(
                                     key: _form,
                                     child: verify

@@ -7,6 +7,10 @@ void main() {
   testWidgets(
     'reviews are anonymous and shown newest first, including ratings without comments',
     (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final reviews = [
         RiderReview(rating: 3, date: DateTime(2026, 7, 2), comment: 'Earlier'),
         RiderReview(rating: 5, date: DateTime(2026, 8, 13)),
@@ -46,9 +50,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Verified'), findsOneWidget);
+    expect(find.text('Verified'), findsWidgets);
     expect(find.text('National ID'), findsOneWidget);
-    expect(find.text('GHA-123456789-0'), findsOneWidget);
+    expect(find.text('•••• 89-0'), findsOneWidget);
     expect(find.text('Start Identity Verification'), findsNothing);
     await tester.ensureVisible(find.text('View'));
     await tester.tap(find.text('View'));

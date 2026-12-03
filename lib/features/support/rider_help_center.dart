@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../../shared/rider_feedback.dart';
 
 enum HelpTopic { earnings, account, vehicle, deliveries }
@@ -121,16 +122,18 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: riderSurface,
-        title: const Text('Help Center'),
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              RiderPageHeader(
+                title: 'Help Center',
+                subtitle: 'Find answers and get support.',
+                onBack: () => Navigator.pop(context),
+              ),
+              const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(

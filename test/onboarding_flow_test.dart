@@ -7,6 +7,7 @@ import 'package:saurimart_rider/features/home/rider_home.dart';
 import 'package:saurimart_rider/features/payout/rider_payout_method.dart';
 import 'package:saurimart_rider/shared/rider_money.dart';
 import 'package:saurimart_rider/shared/widgets/rider_dropdown.dart';
+import 'package:saurimart_rider/shared/widgets/rider_country_flag.dart';
 import 'package:saurimart_rider/services/rider_services.dart';
 
 void main() {
@@ -21,13 +22,57 @@ void main() {
   });
   testWidgets('registration allows choosing Nigeria', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: RiderRegistration()));
+    expect(
+      tester.widget<RiderCountryFlag>(find.byType(RiderCountryFlag)).country,
+      'GH',
+    );
     await tester.ensureVisible(find.byType(RiderDropdown<String>));
     await tester.tap(find.byType(RiderDropdown<String>));
     await tester.pumpAndSettle();
+    expect(find.byType(RiderCountryFlag), findsNWidgets(3));
     await tester.tap(find.text('Nigeria (+234)'));
     await tester.pumpAndSettle();
-    expect(find.text('Nigeria (+234)'), findsOneWidget);
+    expect(find.text('+234'), findsOneWidget);
+    expect(
+      tester.widget<RiderCountryFlag>(find.byType(RiderCountryFlag)).country,
+      'NG',
+    );
   });
+
+  testWidgets(
+    'registration explains an invalid phone and enables continue when corrected',
+    (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: RiderRegistration()));
+      Future<void> fill(String hint, String value) async {
+        await tester.enterText(find.widgetWithText(TextFormField, hint), value);
+        await tester.pump();
+      }
+
+      await fill('First Name', 'Jena');
+      await fill('Last Name', 'Ortega');
+      await fill('Email Address', 'jena@example.com');
+      await fill('Phone Number', '5911551652');
+      await fill('Password', 'Password1');
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      expect(find.textContaining('9 digits after +233'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'))
+            .onPressed,
+        isNull,
+      );
+      await fill('Phone Number', '591551652');
+      expect(find.textContaining('9 digits after +233'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
 
   testWidgets('new rider can skip tour and each setup step', (tester) async {
     var finished = false;
@@ -71,7 +116,11 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: RiderHome()));
     expect(find.text('Complete your profile'), findsOneWidget);
-    await tester.ensureVisible(find.byType(SwitchListTile));
+    await Scrollable.ensureVisible(
+      tester.element(find.byType(SwitchListTile)),
+      alignment: 0.4,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(SwitchListTile));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

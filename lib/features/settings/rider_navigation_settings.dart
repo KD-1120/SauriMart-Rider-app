@@ -3,6 +3,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/rider_page_header.dart';
+import '../navigation/navigation_practice.dart';
+import '../navigation/navigation_remote_config.dart';
+import '../navigation/offline/offline_region_manager.dart';
+import '../navigation/offline/offline_region_section.dart';
 
 enum RiderNavigationApp { saurimart, google, mapsApp }
 
@@ -23,8 +28,14 @@ class DeviceNavigationPreferenceStore implements NavigationPreferenceStore {
     return RiderNavigationApp.values
             .where((value) => value.name == stored)
             .firstOrNull ??
-        RiderNavigationApp.saurimart;
+        defaultNavigationApp;
   }
+
+  /// Production default: Google in-app navigation where the build enables it,
+  /// otherwise the maps app. SauriMart Navigation stays opt-in until piloted.
+  static const defaultNavigationApp = bool.fromEnvironment('GOOGLE_NAVIGATION_ENABLED')
+      ? RiderNavigationApp.google
+      : RiderNavigationApp.mapsApp;
 
   @override
   Future<void> save(RiderNavigationApp value) =>
@@ -32,8 +43,15 @@ class DeviceNavigationPreferenceStore implements NavigationPreferenceStore {
 }
 
 class RiderNavigationSettings extends StatefulWidget {
-  const RiderNavigationSettings({super.key, this.store});
+  const RiderNavigationSettings({
+    super.key,
+    this.store,
+    this.remoteConfig,
+    this.offlineManager,
+  });
   final NavigationPreferenceStore? store;
+  final NavigationRemoteConfig? remoteConfig;
+  final OfflineRegionManager? offlineManager;
   @override
   State<RiderNavigationSettings> createState() =>
       _RiderNavigationSettingsState();
@@ -44,12 +62,20 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
   RiderNavigationApp? _selected;
   bool _loading = true, _saving = false;
   String? _error;
+  NavigationFeatures _features = NavigationFeatures.off;
 
   @override
   void initState() {
     super.initState();
     _store = widget.store ?? DeviceNavigationPreferenceStore();
     _load();
+    _loadFeatures();
+  }
+
+  Future<void> _loadFeatures() async {
+    final features =
+        await (widget.remoteConfig ?? NavigationRemoteConfig.instance).load();
+    if (mounted) setState(() => _features = features);
   }
 
   Future<void> _load() async {
@@ -94,27 +120,35 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: riderSurface,
-      title: const Text('Navigation App'),
-    ),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: RiderPageHeader(
+                        title: 'Navigation App',
+                        subtitle: 'Choose the navigation app you want to use for your deliveries.',
+                        onBack: () => Navigator.pop(context),
+                      ),
+                    ),
+                    const Expanded(
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  ],
+                )
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Choose the navigation app you want to use for your deliveries.',
-                        style: TextStyle(
-                          color: Color(0xFF46566D),
-                          fontSize: 16,
-                        ),
+                      RiderPageHeader(
+                        title: 'Navigation App',
+                        subtitle: 'Choose the navigation app you want to use for your deliveries.',
+                        onBack: () => Navigator.pop(context),
                       ),
                       const SizedBox(height: 24),
                       for (final option in RiderNavigationApp.values) ...[
@@ -122,6 +156,25 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                         const SizedBox(height: 12),
                       ],
                       const SizedBox(height: 8),
+                      if (const bool.fromEnvironment(
+                            'NAVIGATION_PRACTICE_ENABLED',
+                          ) &&
+                          _features.practice)
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const NavigationPractice(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.route),
+                          label: const Text('Practice SauriMart Navigation'),
+                        ),
+                      if (_features.offline) ...[
+                        const SizedBox(height: 12),
+                        OfflineRegionSection(manager: widget.offlineManager),
+                        const SizedBox(height: 12),
+                      ],
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -147,7 +200,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                                   ),
                                   SizedBox(height: 4),
                                   Text(
-                                    'You can change this anytime in Settings. Your choice will be used when delivery navigation is connected.',
+                                    'Your choice applies when you navigate to a pickup or drop-off.',
                                   ),
                                 ],
                               ),

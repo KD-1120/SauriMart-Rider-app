@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_dropdown.dart';
+import '../../shared/widgets/rider_page_header.dart';
 
 enum TicketStatus { open, inProgress, resolved }
 
@@ -92,15 +93,55 @@ abstract class SupportTicketAttachmentGateway implements SupportTicketGateway {
 }
 
 class RiderSupportTickets extends StatefulWidget {
-  const RiderSupportTickets({super.key, required this.tickets, this.gateway});
+  const RiderSupportTickets({
+    super.key,
+    required this.tickets,
+    this.gateway,
+    this.onRefresh,
+  });
   final List<SupportTicket> tickets;
   final SupportTicketGateway? gateway;
+  final Future<List<SupportTicket>> Function()? onRefresh;
   @override
   State<RiderSupportTickets> createState() => _RiderSupportTicketsState();
 }
 
 class _RiderSupportTicketsState extends State<RiderSupportTickets> {
   TicketStatus? _filter;
+  String _query = '';
+
+  Widget _refreshable(Widget child) {
+    if (widget.onRefresh == null) return child;
+    return RefreshIndicator(
+      color: riderAccent,
+      onRefresh: () async {
+        try {
+          final updated = await widget.onRefresh!();
+          if (mounted) {
+            setState(() {
+              final drafts = widget.tickets
+                  .where((ticket) => ticket.isDraft)
+                  .toList();
+              widget.tickets
+                ..clear()
+                ..addAll(drafts)
+                ..addAll(updated);
+            });
+          }
+        } catch (_) {
+          if (mounted) {
+            showRiderNotice(
+              context,
+              type: RiderNoticeType.error,
+              title: 'Could not refresh',
+              message: 'Please check your connection and try again.',
+            );
+          }
+        }
+      },
+      child: child,
+    );
+  }
 
   Future<void> _create() async {
     final ticket = await Navigator.push<SupportTicket>(
@@ -137,59 +178,71 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                   _filter == null ||
                   (!ticket.isDraft && ticket.status == _filter),
             )
+            .where(
+              (ticket) =>
+                  _query.isEmpty ||
+                  '${ticket.reference} ${ticket.subject} ${ticket.category}'
+                      .toLowerCase()
+                      .contains(_query),
+            )
             .toList()
           ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
     if (widget.tickets.isEmpty) {
       return Scaffold(
-        appBar: AppBar(backgroundColor: riderSurface),
+        appBar: const RiderHeaderBar(),
         body: SafeArea(
           child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 34,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Heading(
-                      'Support Tickets',
-                      'Track and manage your support requests.',
-                    ),
-                    const SizedBox(height: 35),
-                    Image.asset(
-                      'assets/brand/support-empty.png',
-                      height: 210,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'No support tickets yet',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Boing',
-                        fontSize: 25,
-                        color: riderInk,
+            builder: (context, constraints) => _refreshable(
+              SingleChildScrollView(
+                physics: widget.onRefresh == null
+                    ? null
+                    : const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - 34,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _Heading(
+                        'Support Tickets',
+                        'Track and manage your support requests.',
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'You haven’t raised any support requests.\nNeed help with your account, earnings or deliveries?',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF46566D)),
-                    ),
-                    const SizedBox(height: 28),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton.icon(
-                        onPressed: _create,
-                        icon: const Icon(Icons.add),
-                        label: const Text('New Ticket'),
+                      const SizedBox(height: 35),
+                      Image.asset(
+                        'assets/brand/support-empty.png',
+                        height: 210,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 24),
+                      const Text(
+                        'No support tickets yet',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Boing',
+                          fontSize: 25,
+                          color: riderInk,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'You haven’t raised any support requests.\nNeed help with your account, earnings or deliveries?',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFF46566D)),
+                      ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton.icon(
+                          onPressed: _create,
+                          icon: const Icon(Icons.add),
+                          label: const Text('New Ticket'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -198,12 +251,14 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
       );
     }
     return Scaffold(
-      appBar: AppBar(backgroundColor: riderSurface),
+      appBar: const RiderHeaderBar(),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: _refreshable(
+          ListView(
+            physics: widget.onRefresh == null
+                ? null
+                : const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
             children: [
               const _Heading(
                 'Support Tickets',
@@ -216,39 +271,55 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                   color: const Color(0xFF092448),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.headset_mic_outlined,
-                          color: Colors.white,
-                          size: 30,
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Need help?',
-                            style: TextStyle(
-                              fontFamily: 'Boing',
-                              color: Colors.white,
-                              fontSize: 20,
-                            ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.headset_mic_outlined,
+                                color: Colors.white,
+                                size: 30,
+                              ),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Need help?',
+                                  style: TextStyle(
+                                    fontFamily: 'Boing',
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Create a support ticket and our team will get back to you as soon as possible.',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
+                            onPressed: _create,
+                            icon: const Icon(Icons.add),
+                            label: const Text('New Ticket'),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Raise a ticket and our support team will get back to you.',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                    const SizedBox(height: 14),
-                    FilledButton.icon(
-                      onPressed: _create,
-                      icon: const Icon(Icons.add),
-                      label: const Text('New Ticket'),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Image.asset(
+                        'assets/brand/support-agent.webp',
+                        height: 145,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                      ),
                     ),
                   ],
                 ),
@@ -271,46 +342,55 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                 ),
               ),
               const SizedBox(height: 16),
-              Expanded(
-                child: tickets.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.support_agent_outlined,
-                              size: 60,
-                              color: Color(0xFF9AAFC4),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _filter == null
-                                  ? 'No support tickets yet'
-                                  : 'No ${_filter!.label.toLowerCase()} tickets',
-                              style: const TextStyle(
-                                fontFamily: 'Boing',
-                                fontSize: 20,
-                                color: riderInk,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Need a hand? Create a ticket to get started.',
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        itemCount: tickets.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, i) => _TicketCard(
-                          ticket: tickets[i],
-                          onTap: () => _details(tickets[i]),
-                        ),
-                      ),
+              TextField(
+                onChanged: (value) =>
+                    setState(() => _query = value.trim().toLowerCase()),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search tickets...',
+                  border: OutlineInputBorder(),
+                ),
               ),
+              const SizedBox(height: 16),
+              if (tickets.isEmpty)
+                SizedBox(
+                  height: 220,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.support_agent_outlined,
+                          size: 60,
+                          color: Color(0xFF9AAFC4),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _query.isNotEmpty
+                              ? 'No matching tickets'
+                              : _filter == null
+                              ? 'No support tickets yet'
+                              : 'No ${_filter!.label.toLowerCase()} tickets',
+                          style: const TextStyle(
+                            fontFamily: 'Boing',
+                            fontSize: 20,
+                            color: riderInk,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Need a hand? Create a ticket to get started.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                for (final ticket in tickets) ...[
+                  _TicketCard(ticket: ticket, onTap: () => _details(ticket)),
+                  const SizedBox(height: 10),
+                ],
             ],
           ),
         ),

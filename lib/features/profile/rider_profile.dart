@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/app_theme.dart';
 import '../../services/rider_services.dart';
+import '../../services/rider_country_catalog.dart';
+import '../../services/rider_app_config.dart';
+import '../../shared/rider_feedback.dart';
 
 import '../referrals/rider_referrals.dart';
 import '../identity/rider_identity_verification.dart';
@@ -33,14 +37,20 @@ class RiderProfile extends StatelessWidget {
     this.hasPayoutMethod = false,
     this.onPayoutTap,
     this.identityVerified = false,
+    this.verificationStatus = 'PENDING',
+    this.vehicleAdded = false,
     this.onVehicleTap,
     this.reviews = const [],
+    this.reviewTotal,
+    this.reviewAverage,
     this.verifiedIdentityDetails,
     this.onViewIdentityDocument,
     this.onContactSupport,
     this.onTicketsTap,
     this.onReferralsTap,
     this.identityGateway,
+    this.appConfig = const RiderAppConfig(),
+    this.session,
   });
   final String name;
   final String email;
@@ -51,14 +61,20 @@ class RiderProfile extends StatelessWidget {
   final bool hasPayoutMethod;
   final VoidCallback? onPayoutTap;
   final bool identityVerified;
+  final String verificationStatus;
+  final bool vehicleAdded;
   final VoidCallback? onVehicleTap;
   final List<RiderReview> reviews;
+  final int? reviewTotal;
+  final double? reviewAverage;
   final VerifiedIdentityDetails? verifiedIdentityDetails;
   final VoidCallback? onViewIdentityDocument;
   final VoidCallback? onContactSupport;
   final VoidCallback? onTicketsTap;
   final VoidCallback? onReferralsTap;
   final IdentitySubmissionGateway? identityGateway;
+  final RiderAppConfig appConfig;
+  final RiderSession? session;
 
   void _open(BuildContext context, String title) {
     if (title == 'Chat with Support' && onContactSupport != null) {
@@ -108,7 +124,13 @@ class RiderProfile extends StatelessWidget {
     }
     if (title == 'Reviews') {
       Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => RiderReviews(reviews: reviews)),
+        MaterialPageRoute<void>(
+          builder: (_) => RiderReviews(
+            reviews: reviews,
+            totalCount: reviewTotal,
+            overallAverage: reviewAverage,
+          ),
+        ),
       );
       return;
     }
@@ -132,6 +154,8 @@ class RiderProfile extends StatelessWidget {
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => RiderPersonalInformation(
+            loadCountries: RiderCountryCatalog(session ?? RiderSession.instance)
+                .load,
             information: PersonalInformation(
               firstName: name,
               email: email,
@@ -163,53 +187,189 @@ class RiderProfile extends StatelessWidget {
   void _details(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: Colors.white,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Profile details',
-                style: TextStyle(
-                  color: _navy,
-                  fontSize: 22,
-                  fontFamily: 'Boing',
-                  fontWeight: FontWeight.w700,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Profile details',
+                  style: TextStyle(
+                    color: _navy,
+                    fontSize: 22,
+                    fontFamily: 'Boing',
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              ListTile(
-                leading: const Icon(Icons.verified_user_outlined, color: _navy),
-                title: const Text('Identity Verification'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _open(context, 'Identity Verification');
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.two_wheeler_outlined, color: _navy),
-                title: const Text('Add Vehicle'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _open(context, 'Add Vehicle');
-                },
-              ),
-            ],
+                const SizedBox(height: 5),
+                const Text(
+                  'Manage your verification and vehicle information.',
+                  style: TextStyle(color: _muted),
+                ),
+                const SizedBox(height: 18),
+                _detailOption(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Identity Verification',
+                  subtitle: 'Verify your personal details and ID.',
+                  status: identityVerified
+                      ? 'Verified'
+                      : switch (verificationStatus.toUpperCase()) {
+                          'UNDER_REVIEW' => 'In review',
+                          'REJECTED' ||
+                          'FLAGGED' ||
+                          'MORE_INFO_REQUESTED' => 'Action needed',
+                          _ => 'Not verified',
+                        },
+                  verified: identityVerified,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _open(context, 'Identity Verification');
+                  },
+                ),
+                const SizedBox(height: 10),
+                _detailOption(
+                  icon: Icons.two_wheeler_outlined,
+                  title: 'Vehicle details',
+                  subtitle: 'Add and manage your delivery vehicle.',
+                  status: vehicleAdded ? 'Added' : 'Not added',
+                  verified: false,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _open(context, 'Add Vehicle');
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  Widget _detailOption({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String status,
+    required bool verified,
+    required VoidCallback onTap,
+  }) => Material(
+    color: verified ? const Color(0xFFFFF7F0) : Colors.white,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: riderBorder),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: const Color(0xFFFFEEE0),
+              child: Icon(icon, color: _orange),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: _navy,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: _muted, fontSize: 12),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    status,
+                    style: TextStyle(
+                      color: verified ? const Color(0xFF13833D) : _muted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: _muted),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (appConfig.updateUrl case final url?) ...[
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF3E8),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.system_update_alt, color: _orange),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'A new version is available',
+                      style: TextStyle(
+                        color: _navy,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Update SauriMart Rider to get the latest improvements.',
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    if (await launchUrl(
+                      url,
+                      mode: LaunchMode.externalApplication,
+                    )) {
+                      return;
+                    }
+                  } catch (_) {}
+                  if (context.mounted) {
+                    showRiderNotice(
+                      context,
+                      message:
+                          'Could not open the update link. Please try again.',
+                      type: RiderNoticeType.error,
+                    );
+                  }
+                },
+                child: const Text('Update'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       Material(
         color: const Color(0xFFF8F3EF),
         borderRadius: BorderRadius.circular(24),
@@ -296,68 +456,75 @@ class RiderProfile extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       _verificationCard(context),
-      const SizedBox(height: 12),
-      Material(
-        color: _navy,
-        borderRadius: BorderRadius.circular(23),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap:
-              onReferralsTap ??
-              () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(builder: (_) => const RiderReferrals()),
-              ),
-          child: CustomPaint(
-            painter: const _ReferralMaskPainter(),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              child: CustomPaint(
-                child: Row(
-                  children: [
-                    Image.asset(
-                      'assets/brand/referral-gift.webp',
-                      width: 67,
-                      height: 67,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Refer a Friend, Earn Rewards',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          Text(
-                            'Invite a fellow rider and earn bonuses on their deliveries.',
-                            style: TextStyle(
-                              color: Color(0xFFD8E1EF),
-                              fontSize: 13,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
+      if (appConfig.referrals) ...[
+        const SizedBox(height: 12),
+        Material(
+          color: _navy,
+          borderRadius: BorderRadius.circular(23),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap:
+                onReferralsTap ??
+                () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RiderReferrals(),
+                  ),
+                ),
+            child: CustomPaint(
+              painter: const _ReferralMaskPainter(),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 18,
+                ),
+                child: CustomPaint(
+                  child: Row(
+                    children: [
+                      Image.asset(
+                        'assets/brand/referral-gift.webp',
+                        width: 67,
+                        height: 67,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
                       ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ],
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Refer a Friend, Earn Rewards',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            SizedBox(height: 5),
+                            Text(
+                              'Invite a fellow rider and earn bonuses on their deliveries.',
+                              style: TextStyle(
+                                color: Color(0xFFD8E1EF),
+                                fontSize: 13,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+      ],
       const SizedBox(height: 22),
       const Text(
         'Account',
@@ -406,13 +573,14 @@ class RiderProfile extends StatelessWidget {
                   : 'Not set up',
               true,
             ),
-            _row(
-              context,
-              Icons.star_outline_rounded,
-              'Reviews',
-              'See your ratings from customers',
-              false,
-            ),
+            if (appConfig.reviews)
+              _row(
+                context,
+                Icons.star_outline_rounded,
+                'Reviews',
+                'See your ratings from customers',
+                false,
+              ),
             _row(
               context,
               Icons.headset_mic_outlined,
@@ -420,14 +588,15 @@ class RiderProfile extends StatelessWidget {
               'Message dispatch directly',
               true,
             ),
-            _row(
-              context,
-              Icons.confirmation_number_outlined,
-              'Raise a Ticket',
-              'Report an issue and track its status',
-              false,
-              last: true,
-            ),
+            if (appConfig.tickets)
+              _row(
+                context,
+                Icons.confirmation_number_outlined,
+                'Raise a Ticket',
+                'Report an issue and track its status',
+                false,
+                last: true,
+              ),
           ],
         ),
       ),

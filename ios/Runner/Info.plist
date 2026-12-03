@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>GoogleNavigationKey</key>
+	<string>$(GOOGLE_NAVIGATION_IOS_KEY)</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Use motion information to improve your position during navigation.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -30,8 +34,16 @@
 	<string>Your location helps find deliveries while you are online.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Your location is shared while you are online, including in the background, to support deliveries.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>sms</string>
+	</array>
 	<key>UIBackgroundModes</key>
-	<array><string>location</string></array>
+	<array>
+		<string>location</string>
+		<string>remote-notification</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

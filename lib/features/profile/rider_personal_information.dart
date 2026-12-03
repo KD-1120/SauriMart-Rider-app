@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/rider_country_flag.dart';
+import '../../shared/widgets/rider_dropdown.dart';
+import '../../services/rider_country_catalog.dart';
+import '../../shared/widgets/rider_page_header.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -25,9 +29,11 @@ class RiderPersonalInformation extends StatefulWidget {
     super.key,
     required this.information,
     this.onSave,
+    this.loadCountries,
   });
   final PersonalInformation information;
   final Future<void> Function(PersonalInformation)? onSave;
+  final Future<List<RiderCountry>> Function()? loadCountries;
 
   @override
   State<RiderPersonalInformation> createState() =>
@@ -40,6 +46,8 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
   bool _editing = false;
   bool _saving = false;
   late PersonalInformation _information;
+  List<RiderCountry> _countries = [];
+  bool _loadingCountries = false, _countryLoadFailed = false;
   static const _labels = [
     'First Name',
     'Last Name',
@@ -65,7 +73,27 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
       for (final value in _values(_information))
         TextEditingController(text: value),
     ];
+    if (widget.loadCountries != null) _loadCountries();
   }
+
+  Future<void> _loadCountries() async {
+    setState(() {
+      _loadingCountries = true;
+      _countryLoadFailed = false;
+    });
+    try {
+      final countries = await widget.loadCountries!();
+      if (mounted) setState(() => _countries = countries);
+    } catch (_) {
+      if (mounted) setState(() => _countryLoadFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingCountries = false);
+    }
+  }
+
+  RiderCountry? get _currentCountry => _countries
+      .where((c) => c.code == _controllers[5].text.trim().toUpperCase())
+      .firstOrNull;
 
   List<String> _values(PersonalInformation info) => [
     info.firstName,
@@ -95,6 +123,16 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    if (_controllers[5].text.trim().toUpperCase() !=
+        _information.country.trim().toUpperCase()) {
+      showRiderNotice(
+        context,
+        type: RiderNoticeType.warning,
+        title: 'Country change requires review',
+        message: 'Country-change requests are not available yet. Your current country has not changed.',
+      );
+      return;
+    }
     final onSave = widget.onSave;
     if (onSave == null) {
       showRiderNotice(
@@ -167,42 +205,10 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 44),
                     children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'Back',
-                            onPressed: () => Navigator.maybePop(context),
-                            style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFFEDF1F5),
-                              foregroundColor: _navy,
-                              minimumSize: const Size.square(46),
-                            ),
-                            icon: const Icon(Icons.arrow_back_rounded),
-                          ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(text: 'Sauri'),
-                                  TextSpan(
-                                    text: 'Mart',
-                                    style: TextStyle(color: _orange),
-                                  ),
-                                  TextSpan(text: ' Rider'),
-                                ],
-                              ),
-                              style: TextStyle(
-                                color: _navy,
-                                fontSize: 21,
-                                fontFamily: 'Boing',
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
+                      RiderHeaderControls(
+                        onBack: () => Navigator.maybePop(context),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 8),
                       Semantics(
                         header: true,
                         child: const Text(
@@ -278,7 +284,64 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                                       color: Color(0xFFE3E8EF),
                                     ),
                                   ),
-                                _editing
+                                _editing && i == 5
+                                    ? Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 7,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            RiderDropdown<String>(
+                                              value: _currentCountry?.code,
+                                              label: 'Country',
+                                              hint: _loadingCountries
+                                                  ? 'Loading countries…'
+                                                  : _countryLoadFailed
+                                                  ? 'Countries unavailable'
+                                                  : 'Select country',
+                                              options: [
+                                                for (final country
+                                                    in _countries)
+                                                  RiderDropdownOption(
+                                                    value: country.code,
+                                                    label: country.name,
+                                                    leading: RiderCountryFlag(
+                                                      country: country.code,
+                                                      imageUrl: country.flagUrl,
+                                                    ),
+                                                  ),
+                                              ],
+                                              onChanged:
+                                                  _loadingCountries ||
+                                                      _countryLoadFailed ||
+                                                      _saving
+                                                  ? null
+                                                  : (value) {
+                                                      if (value != null) {
+                                                        setState(
+                                                          () =>
+                                                              _controllers[5]
+                                                                      .text =
+                                                                  value,
+                                                        );
+                                                      }
+                                                    },
+                                            ),
+                                            if (_countryLoadFailed &&
+                                                widget.loadCountries != null)
+                                              TextButton(
+                                                onPressed: _loadCountries,
+                                                child: const Text(
+                                                  'Retry countries',
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      )
+                                    : _editing
                                     ? Padding(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 16,
@@ -288,10 +351,29 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                                           controller: _controllers[i],
                                           decoration: InputDecoration(
                                             labelText: _labels[i],
-                                            prefixIcon: Icon(
-                                              _icons[i],
-                                              color: _orange,
-                                            ),
+                                            prefixIcon:
+                                                i == 5 &&
+                                                    _controllers[i].text
+                                                        .trim()
+                                                        .isNotEmpty
+                                                ? Padding(
+                                                    padding:
+                                                        const EdgeInsets.all(
+                                                          12,
+                                                        ),
+                                                    child: RiderCountryFlag(
+                                                      country: _controllers[i]
+                                                          .text
+                                                          .trim()
+                                                          .toUpperCase(),
+                                                      imageUrl: _currentCountry
+                                                          ?.flagUrl,
+                                                    ),
+                                                  )
+                                                : Icon(
+                                                    _icons[i],
+                                                    color: _orange,
+                                                  ),
                                             border: InputBorder.none,
                                           ),
                                           keyboardType: i == 2
@@ -330,10 +412,25 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                                               borderRadius:
                                                   BorderRadius.circular(11),
                                             ),
-                                            child: Icon(
-                                              _icons[i],
-                                              color: _orange,
-                                            ),
+                                            child:
+                                                i == 5 &&
+                                                    _controllers[i].text
+                                                        .trim()
+                                                        .isNotEmpty
+                                                ? Center(
+                                                    child: RiderCountryFlag(
+                                                      country: _controllers[i]
+                                                          .text
+                                                          .trim()
+                                                          .toUpperCase(),
+                                                      imageUrl: _currentCountry
+                                                          ?.flagUrl,
+                                                    ),
+                                                  )
+                                                : Icon(
+                                                    _icons[i],
+                                                    color: _orange,
+                                                  ),
                                           ),
                                           title: Text(
                                             _labels[i],
@@ -343,7 +440,11 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                                             ),
                                           ),
                                           subtitle: Text(
-                                            _controllers[i].text.trim().isEmpty
+                                            i == 5 && _currentCountry != null
+                                                ? _currentCountry!.name
+                                                : _controllers[i].text
+                                                      .trim()
+                                                      .isEmpty
                                                 ? '–'
                                                 : _controllers[i].text.trim(),
                                             style: const TextStyle(

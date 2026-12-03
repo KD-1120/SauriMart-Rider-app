@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/widgets/rider_page_header.dart';
+import 'rider_licenses.dart';
 
 class NotificationPreferences {
   const NotificationPreferences({
@@ -38,10 +40,12 @@ class RiderSettings extends StatefulWidget {
     this.onHelp,
     this.onPolicies,
     this.onDeleteAccount,
+    this.initialNotifications = false,
   });
   final VoidCallback onBack;
   final NotificationPreferences preferences;
   final ValueChanged<NotificationPreferences> onPreferencesChanged;
+  final bool initialNotifications;
   final VoidCallback? onSecurity,
       onNavigation,
       onHelp,
@@ -54,6 +58,12 @@ class RiderSettings extends StatefulWidget {
 
 class _RiderSettingsState extends State<RiderSettings> {
   bool _notifications = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifications = widget.initialNotifications;
+  }
 
   void _unavailable(String title) => showDialog<void>(
     context: context,
@@ -75,35 +85,19 @@ class _RiderSettingsState extends State<RiderSettings> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: IconButton.filledTonal(
-          onPressed: () {
-            if (_notifications) {
-              setState(() => _notifications = false);
-            } else {
-              widget.onBack();
-            }
-          },
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: riderInk),
-        ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        _notifications ? 'Notifications' : 'Settings',
-        style: const TextStyle(
-          fontFamily: 'Boing',
-          fontSize: 30,
-          color: riderInk,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Text(
-        _notifications
+      RiderPageHeader(
+        horizontalInset: 18,
+        onBack: () {
+          if (_notifications) {
+            setState(() => _notifications = false);
+          } else {
+            widget.onBack();
+          }
+        },
+        title: _notifications ? 'Notifications' : 'Settings',
+        subtitle: _notifications
             ? 'Choose which updates you want to receive.'
             : 'Manage your app, account and preferences.',
-        style: const TextStyle(color: Color(0xFF46566D)),
       ),
       const SizedBox(height: 22),
       if (_notifications) ..._notificationContent() else ..._settingsContent(),
@@ -155,6 +149,17 @@ class _RiderSettingsState extends State<RiderSettings> {
       icon: Icons.info_outline,
       title: 'App Version',
       trailing: '1.0.0 (1)',
+    ),
+    const SizedBox(height: 8),
+    // Required by bundled open-source licences (e.g. Ferrostar's BSD-3
+    // notice, registered in main.dart), which must reach shipped builds.
+    _SettingsRow(
+      icon: Icons.gavel_outlined,
+      title: 'Open-source licences',
+      subtitle: 'Software and data SauriMart Rider uses',
+      onTap: () => Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const RiderLicenses()),
+      ),
     ),
     const SizedBox(height: 12),
     _SettingsRow(
@@ -233,7 +238,7 @@ class _RiderSettingsState extends State<RiderSettings> {
     _NotificationRow(
       icon: Icons.mail_outline,
       title: 'Email Notifications',
-      subtitle: 'Weekly summaries and account updates',
+      subtitle: 'Verification and payout updates to your verified email',
       value: widget.preferences.email,
       onChanged: (v) =>
           widget.onPreferencesChanged(widget.preferences.copyWith(email: v)),
@@ -243,14 +248,16 @@ class _RiderSettingsState extends State<RiderSettings> {
       icon: Icons.sms_outlined,
       title: 'SMS Alerts',
       subtitle:
-          'Text alerts for urgent updates (e.g. account or payout issues)',
+          'Texts when a payout fails or your verification needs action',
       value: widget.preferences.sms,
       onChanged: (v) =>
           widget.onPreferencesChanged(widget.preferences.copyWith(sms: v)),
     ),
     const SizedBox(height: 12),
     const Text(
-      'Preferences are kept for this session until notification settings are connected.',
+      'Your choices are saved to your account. Delivery and earnings switches control alerts while the app is open; '
+      'when it is closed, alerts follow your device’s notification settings. '
+      'Sign-in codes are always sent.',
       style: TextStyle(color: Color(0xFF526581), fontSize: 12),
     ),
   ];

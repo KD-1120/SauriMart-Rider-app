@@ -23,6 +23,7 @@ class RiderReferrals extends StatelessWidget {
     this.referrals = const [],
     this.onShare,
     this.currency = 'GHS',
+    this.onRefresh,
   });
   final String? code;
   final int successfulReferrals;
@@ -30,6 +31,29 @@ class RiderReferrals extends StatelessWidget {
   final List<ReferralRecord> referrals;
   final ValueChanged<String>? onShare;
   final String currency;
+  final Future<void> Function()? onRefresh;
+
+  Widget _refreshable(BuildContext context, Widget child) {
+    if (onRefresh == null) return child;
+    return RefreshIndicator(
+      color: riderAccent,
+      onRefresh: () async {
+        try {
+          await onRefresh!();
+        } catch (_) {
+          if (context.mounted) {
+            showRiderNotice(
+              context,
+              type: RiderNoticeType.error,
+              title: 'Could not refresh',
+              message: 'Please check your connection and try again.',
+            );
+          }
+        }
+      },
+      child: child,
+    );
+  }
 
   Future<void> _copy(BuildContext context, String value) async {
     await Clipboard.setData(ClipboardData(text: value));
@@ -100,271 +124,279 @@ class RiderReferrals extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.maybePop(context),
-                        style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFFEDF1F5),
-                          foregroundColor: _navy,
-                          minimumSize: const Size.square(46),
+              child: _refreshable(
+                context,
+                ListView(
+                  physics: onRefresh == null
+                      ? null
+                      : const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.maybePop(context),
+                          style: IconButton.styleFrom(
+                            backgroundColor: const Color(0xFFEDF1F5),
+                            foregroundColor: _navy,
+                            minimumSize: const Size.square(46),
+                          ),
+                          icon: const Icon(Icons.arrow_back_rounded),
                         ),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                      ),
-                      const SizedBox(width: 16),
-                      const Expanded(
-                        child: Text(
-                          'Refer a Friend',
-                          style: TextStyle(
-                            color: _navy,
-                            fontSize: 24,
-                            fontFamily: 'Boing',
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 16),
+                        const Expanded(
+                          child: Text(
+                            'Refer a Friend',
+                            style: TextStyle(
+                              color: _navy,
+                              fontSize: 24,
+                              fontFamily: 'Boing',
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: CustomPaint(
+                        painter: const _ReferralHeroPainter(),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 22, 10, 26),
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                flex: 6,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Invite a Friend,\nEarn Rewards',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 24,
+                                        height: 1.1,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    SizedBox(height: 12),
+                                    Text(
+                                      'Invite friends to join SauriMart.',
+                                      style: TextStyle(
+                                        color: Color(0xFFE3EAF4),
+                                        fontSize: 15,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                flex: 4,
+                                child: Image.asset(
+                                  'assets/brand/referral-header-gift.webp',
+                                  height: 140,
+                                  fit: BoxFit.contain,
+                                  excludeFromSemantics: true,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: CustomPaint(
-                      painter: const _ReferralHeroPainter(),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 22, 10, 26),
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F4F7),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Your Referral Code',
+                            style: TextStyle(
+                              color: Color(0xFF45566C),
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          LayoutBuilder(
+                            builder: (context, constraints) => Wrap(
+                              spacing: 8,
+                              runSpacing: 10,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              alignment: WrapAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  hasCode ? referralCode : 'Not available',
+                                  style: TextStyle(
+                                    color: _navy,
+                                    fontSize: hasCode ? 30 : 21,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    FilledButton.icon(
+                                      onPressed: hasCode
+                                          ? () => _copy(context, referralCode)
+                                          : null,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: Colors.white,
+                                        foregroundColor: _navy,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.copy_rounded,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Copy Code'),
+                                    ),
+                                    FilledButton.icon(
+                                      onPressed: hasCode
+                                          ? () => _share(context, referralCode)
+                                          : null,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: _orange,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.share_outlined,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Share'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: const Color(0xFFE7ECF2)),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: IntrinsicHeight(
                         child: Row(
                           children: [
-                            const Expanded(
-                              flex: 6,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Invite a Friend,\nEarn Rewards',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 24,
-                                      height: 1.1,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  SizedBox(height: 12),
-                                  Text(
-                                    'Invite friends to join SauriMart.',
-                                    style: TextStyle(
-                                      color: Color(0xFFE3EAF4),
-                                      fontSize: 15,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ],
+                            Expanded(
+                              child: _Stat(
+                                icon: Icons.people_alt_rounded,
+                                label: 'Successful Referrals',
+                                value: '$successfulReferrals',
                               ),
                             ),
+                            Container(
+                              width: 1,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              color: const Color(0xFFDCE4EC),
+                            ),
                             Expanded(
-                              flex: 4,
-                              child: Image.asset(
-                                'assets/brand/referral-header-gift.webp',
-                                height: 140,
-                                fit: BoxFit.contain,
-                                excludeFromSemantics: true,
+                              child: _Stat(
+                                icon: Icons.monetization_on_rounded,
+                                label: 'Total Earned',
+                                value: '$currency $totalEarned',
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F4F7),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Your Referral Code',
-                          style: TextStyle(
-                            color: Color(0xFF45566C),
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        LayoutBuilder(
-                          builder: (context, constraints) => Wrap(
-                            spacing: 8,
-                            runSpacing: 10,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            alignment: WrapAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                hasCode ? referralCode : 'Not available',
-                                style: TextStyle(
-                                  color: _navy,
-                                  fontSize: hasCode ? 30 : 21,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Wrap(
-                                spacing: 8,
-                                children: [
-                                  FilledButton.icon(
-                                    onPressed: hasCode
-                                        ? () => _copy(context, referralCode)
-                                        : null,
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      foregroundColor: _navy,
-                                    ),
-                                    icon: const Icon(
-                                      Icons.copy_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Copy Code'),
-                                  ),
-                                  FilledButton.icon(
-                                    onPressed: hasCode
-                                        ? () => _share(context, referralCode)
-                                        : null,
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: _orange,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    icon: const Icon(
-                                      Icons.share_outlined,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Share'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: const Color(0xFFE7ECF2)),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _Stat(
-                              icon: Icons.people_alt_rounded,
-                              label: 'Successful Referrals',
-                              value: '$successfulReferrals',
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            margin: const EdgeInsets.symmetric(horizontal: 12),
-                            color: const Color(0xFFDCE4EC),
-                          ),
-                          Expanded(
-                            child: _Stat(
-                              icon: Icons.monetization_on_rounded,
-                              label: 'Total Earned',
-                              value: '$currency $totalEarned',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  const Text(
-                    'How it Works',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 22,
-                      fontFamily: 'Boing',
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const _Step(
-                    number: '1',
-                    text: 'Share your unique referral code with a friend.',
-                    last: false,
-                  ),
-                  const _Step(
-                    number: '2',
-                    text: 'Your friend completes the current qualification requirements.',
-                    last: false,
-                  ),
-                  const _Step(
-                    number: '3',
-                    text: 'Referral rewards are subject to the current program terms.',
-                    last: true,
-                  ),
-                  const SizedBox(height: 22),
-                  const Text(
-                    'Your Referrals',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 22,
-                      fontFamily: 'Boing',
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  if (referrals.isEmpty) ...[
-                    Center(
-                      child: Container(
-                        width: 74,
-                        height: 74,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEDF1F5),
-                          borderRadius: BorderRadius.circular(25),
-                        ),
-                        child: const Icon(
-                          Icons.people_rounded,
-                          color: Color(0xFFBAC4D0),
-                          size: 44,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 26),
                     const Text(
-                      'No referrals yet',
-                      textAlign: TextAlign.center,
+                      'How it Works',
                       style: TextStyle(
                         color: _navy,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 22,
+                        fontFamily: 'Boing',
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    const Text(
-                      'Share your code to get started.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: _muted),
+                    const SizedBox(height: 14),
+                    const _Step(
+                      number: '1',
+                      text: 'Share your unique referral code with a friend.',
+                      last: false,
                     ),
-                  ] else
-                    for (final referral in referrals)
-                      Card(
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.person_outline),
+                    const _Step(
+                      number: '2',
+                      text: 'Your friend completes the current qualification requirements.',
+                      last: false,
+                    ),
+                    const _Step(
+                      number: '3',
+                      text: 'Referral rewards are subject to the current program terms.',
+                      last: true,
+                    ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      'Your Referrals',
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 22,
+                        fontFamily: 'Boing',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (referrals.isEmpty) ...[
+                      Center(
+                        child: Container(
+                          width: 74,
+                          height: 74,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDF1F5),
+                            borderRadius: BorderRadius.circular(25),
                           ),
-                          title: Text(referral.name),
-                          subtitle: Text(referral.status),
+                          child: const Icon(
+                            Icons.people_rounded,
+                            color: Color(0xFFBAC4D0),
+                            size: 44,
+                          ),
                         ),
                       ),
-                ],
+                      const SizedBox(height: 12),
+                      const Text(
+                        'No referrals yet',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: _navy,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      const Text(
+                        'Share your code to get started.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: _muted),
+                      ),
+                    ] else
+                      for (final referral in referrals)
+                        Card(
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.person_outline),
+                            ),
+                            title: Text(referral.name),
+                            subtitle: Text(referral.status),
+                          ),
+                        ),
+                  ],
+                ),
               ),
             ),
           ),

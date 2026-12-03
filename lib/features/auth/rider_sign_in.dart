@@ -40,12 +40,18 @@ class _RiderSignInState extends State<RiderSignIn> {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      final token = await RiderSession.instance.login(
+      final challenge = await RiderSession.instance.loginChallenge(
         _email.text.trim(),
         _password.text,
       );
       if (mounted) {
-        _open(RiderVerifyCode(email: _email.text.trim(), otpToken: token));
+        _open(
+          RiderVerifyCode(
+            email: _email.text.trim(),
+            otpToken: challenge.token,
+            authenticator: challenge.authenticator,
+          ),
+        );
       }
     } catch (error) {
       if (mounted) {

@@ -3,12 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../app_theme.dart';
 
 class RiderDropdownOption<T> {
-  const RiderDropdownOption({required this.value, required this.label});
+  const RiderDropdownOption({
+    required this.value,
+    required this.label,
+    this.selectedLabel,
+    this.leading,
+  });
   final T value;
   final String label;
+  final String? selectedLabel;
+  final Widget? leading;
 }
 
-class RiderDropdown<T> extends StatelessWidget {
+class RiderDropdown<T> extends StatefulWidget {
   const RiderDropdown({
     super.key,
     required this.options,
@@ -25,123 +32,171 @@ class RiderDropdown<T> extends StatelessWidget {
   final String hint;
   final IconData? icon;
 
-  Future<void> _open(BuildContext context) async {
-    FocusScope.of(context).unfocus();
-    var query = '';
-    final selected = await showModalBottomSheet<T>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      builder: (context) => StatefulBuilder(
-        builder: (context, updateSheet) {
-          final visible = options
-              .where((option) => option.label.toLowerCase().contains(query))
-              .toList();
-          return SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Text(
-                      label ?? hint,
-                      style: const TextStyle(
-                        fontFamily: 'Boing',
-                        fontSize: 20,
-                        color: riderInk,
-                      ),
-                    ),
-                  ),
-                  if (options.length > 8)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Search options',
-                        ),
-                        onChanged: (value) => updateSheet(
-                          () => query = value.trim().toLowerCase(),
-                        ),
-                      ),
-                    ),
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: visible.length,
-                      itemBuilder: (context, index) {
-                        final option = visible[index];
-                        return ListTile(
-                          title: Text(option.label),
-                          selected: option.value == value,
-                          selectedColor: riderAccent,
-                          trailing: option.value == value
-                              ? const Icon(Icons.check, color: riderAccent)
-                              : null,
-                          onTap: () => Navigator.pop(context, option.value),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    if (context.mounted && selected != null) onChanged?.call(selected);
+  @override
+  State<RiderDropdown<T>> createState() => _RiderDropdownState<T>();
+}
+
+class _RiderDropdownState<T> extends State<RiderDropdown<T>> {
+  final _controller = MenuController();
+  final _focus = FocusNode();
+  final _query = ValueNotifier<String>('');
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _focus.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final matching = options.where((option) => option.value == value);
-    final selected = matching.isEmpty ? null : matching.first.label;
-    return Semantics(
-      button: true,
-      label: label ?? hint,
-      value: selected ?? hint,
-      enabled: onChanged != null,
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          side: const BorderSide(color: riderBorder),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: InkWell(
-          onTap: onChanged == null ? null : () => _open(context),
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, color: riderInk),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Text(
-                    selected ?? hint,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: selected == null
-                          ? const Color(0xFF526581)
-                          : riderInk,
-                    ),
-                  ),
-                ),
-                const Icon(Icons.keyboard_arrow_down, color: riderInk),
-              ],
+    final matching = widget.options.where(
+      (option) => option.value == widget.value,
+    );
+    final selected = matching.isEmpty ? null : matching.first;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenWidth = MediaQuery.sizeOf(context).width;
+        final anchorWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 240.0;
+        final maxWidth = (screenWidth - 32).clamp(1.0, double.infinity);
+        final minWidth = maxWidth < 240 ? maxWidth : 240.0;
+        final menuWidth = anchorWidth.clamp(minWidth, maxWidth).toDouble();
+        return MenuAnchor(
+          controller: _controller,
+          childFocusNode: _focus,
+          alignmentOffset: const Offset(0, 4),
+          style: MenuStyle(
+            backgroundColor: const WidgetStatePropertyAll(Colors.white),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+            elevation: const WidgetStatePropertyAll(0),
+            minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+            maximumSize: WidgetStatePropertyAll(Size(menuWidth, 320)),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(vertical: 4),
+            ),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                side: const BorderSide(color: riderBorder),
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           ),
-        ),
-      ),
+          menuChildren: [
+            if (widget.options.length > 8)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                child: TextField(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Search options',
+                    isDense: true,
+                  ),
+                  onChanged: (value) =>
+                      _query.value = value.trim().toLowerCase(),
+                ),
+              ),
+            ValueListenableBuilder<String>(
+              valueListenable: _query,
+              builder: (context, query, _) =>
+                  widget.options.any(
+                    (option) => option.label.toLowerCase().contains(query),
+                  )
+                  ? const SizedBox.shrink()
+                  : const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('No matching options.'),
+                    ),
+            ),
+            for (final option in widget.options)
+              ValueListenableBuilder<String>(
+                valueListenable: _query,
+                builder: (context, query, _) {
+                  if (!option.label.toLowerCase().contains(query)) {
+                    return const SizedBox.shrink();
+                  }
+                  return MenuItemButton(
+                    onPressed: () {
+                      _controller.close();
+                      widget.onChanged?.call(option.value);
+                    },
+                    style: ButtonStyle(
+                      minimumSize: WidgetStatePropertyAll(Size(menuWidth, 48)),
+                      foregroundColor: const WidgetStatePropertyAll(riderInk),
+                    ),
+                    leadingIcon: option.leading == null
+                        ? null
+                        : ExcludeSemantics(child: option.leading!),
+                    trailingIcon: option.value == widget.value
+                        ? const Icon(Icons.check, color: riderAccent, size: 20)
+                        : const SizedBox(width: 20),
+                    child: Text(option.label, overflow: TextOverflow.ellipsis),
+                  );
+                },
+              ),
+          ],
+          builder: (context, controller, child) => Semantics(
+            button: true,
+            label: widget.label ?? widget.hint,
+            value: selected?.label ?? widget.hint,
+            enabled: widget.onChanged != null,
+            child: Material(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                side: const BorderSide(color: riderBorder),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: InkWell(
+                focusNode: _focus,
+                onTap: widget.onChanged == null
+                    ? null
+                    : () {
+                        if (controller.isOpen) {
+                          controller.close();
+                        } else {
+                          FocusScope.of(context).unfocus();
+                          _query.value = '';
+                          controller.open();
+                        }
+                      },
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 15,
+                  ),
+                  child: Row(
+                    children: [
+                      if (selected?.leading != null) ...[
+                        ExcludeSemantics(child: selected!.leading!),
+                        const SizedBox(width: 8),
+                      ] else if (widget.icon != null) ...[
+                        Icon(widget.icon, color: riderInk),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Text(
+                          selected?.selectedLabel ??
+                              selected?.label ??
+                              widget.hint,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: selected == null
+                                ? const Color(0xFF526581)
+                                : riderInk,
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.keyboard_arrow_down, color: riderInk),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

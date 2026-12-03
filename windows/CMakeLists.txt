@@ -55,6 +55,12 @@ add_subdirectory("runner")
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+# flutter_tts needs NuGet at configure time. Prefer an explicitly configured
+# executable, then a project-local copy, before the plugin searches PATH.
+if(NOT NUGET_EXE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../.dart_tool/windows-tools/nuget.exe")
+  set(NUGET_EXE "${CMAKE_CURRENT_SOURCE_DIR}/../.dart_tool/windows-tools/nuget.exe"
+      CACHE FILEPATH "Path to nuget.exe" FORCE)
+endif()
 include(flutter/generated_plugins.cmake)
 
 

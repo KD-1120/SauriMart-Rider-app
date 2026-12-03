@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/widgets/rider_dropdown.dart';
+import '../../shared/widgets/rider_country_flag.dart';
 import '../../services/rider_services.dart';
 import 'rider_auth_code.dart';
 
@@ -11,6 +16,37 @@ const _navy = riderInk;
 const _orange = riderAccent;
 const _border = Color(0xFFDADADA);
 const _hint = Color(0xFF777777);
+
+String registrationErrorMessage(Object error) {
+  if (error is RiderApiException) {
+    if (error.statusCode == 400 &&
+        error.message == 'A rider with this phone or email already exists') {
+      return 'An account with this email or phone number already exists. Try signing in instead.';
+    }
+    if (error.statusCode == 429) {
+      final seconds = error.retryAfterSeconds;
+      if (seconds == null) {
+        return 'Registration is temporarily busy. Please try again later.';
+      }
+      final minutes = (seconds / 60).ceil();
+      final wait = minutes <= 1 ? 'a minute' : '$minutes minutes';
+      return 'Registration is temporarily busy. Please try again in $wait.';
+    }
+    if (error.statusCode == 400 || error.statusCode == 422) {
+      return 'Some account details were not accepted. Check your email, phone number and password, then try again.';
+    }
+    final reference = error.requestId == null
+        ? ''
+        : ' Reference: ${error.requestId}.';
+    return 'The registration service could not complete your request. Please try again or contact support.$reference';
+  }
+  if (error is TimeoutException ||
+      error is SocketException ||
+      error is http.ClientException) {
+    return 'We could not confirm whether your account was created. Check your connection and try signing in before submitting again.';
+  }
+  return 'We could not complete registration. Please try signing in or contact support.';
+}
 
 class RiderRegistration extends StatefulWidget {
   const RiderRegistration({super.key});
@@ -57,15 +93,16 @@ class _RiderRegistrationState extends State<RiderRegistration> {
               otpToken: response['verify_token'] as String,
               registration: true,
               country: _country,
+              emailSent: response['email_sent'] != false,
             ),
           ),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         _showNotice(
           'Registration unavailable',
-          'Could not create your account. Check your details and connection, then try again.',
+          registrationErrorMessage(error),
         );
       }
     } finally {
@@ -73,15 +110,31 @@ class _RiderRegistrationState extends State<RiderRegistration> {
     }
   }
 
-  bool get _canContinue =>
-      _firstName.trim().isNotEmpty &&
-      _lastName.trim().isNotEmpty &&
-      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_email.trim()) &&
-      (_country == 'GH'
-              ? RegExp(r'^0?[1-9][0-9]{8}$')
-              : RegExp(r'^0?[1-9][0-9]{9}$'))
-          .hasMatch(_phone) &&
-      _password.trim().length >= 8 &&
+  List<String> get _missingRequirements => [
+    if (_firstName.trim().isEmpty) 'Enter your first name.',
+    if (_lastName.trim().isEmpty) 'Enter your last name.',
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_email.trim()))
+      'Enter a valid email address.',
+    if (!(_country == 'GH'
+            ? RegExp(r'^0?[1-9][0-9]{8}$')
+            : RegExp(r'^0?[1-9][0-9]{9}$'))
+        .hasMatch(_phone))
+      _country == 'GH'
+          ? 'Enter a Ghana phone number with 9 digits after +233 (or 10 starting with 0).'
+          : 'Enter a Nigeria phone number with 10 digits after +234 (or 11 starting with 0).',
+    if (_password.trim().length < 8)
+      'Use at least 8 characters for your password.',
+    if (!_accepted) 'Agree to the terms and conditions.',
+  ];
+
+  bool get _canContinue => _missingRequirements.isEmpty;
+
+  bool get _hasStarted =>
+      _firstName.isNotEmpty ||
+      _lastName.isNotEmpty ||
+      _email.isNotEmpty ||
+      _phone.isNotEmpty ||
+      _password.isNotEmpty ||
       _accepted;
 
   Future<void> _showNotice(String title, String message) {
@@ -161,8 +214,18 @@ class _RiderRegistrationState extends State<RiderRegistration> {
     value: _country,
     label: 'Country',
     options: const [
-      RiderDropdownOption(value: 'GH', label: 'Ghana (+233)'),
-      RiderDropdownOption(value: 'NG', label: 'Nigeria (+234)'),
+      RiderDropdownOption(
+        value: 'GH',
+        label: 'Ghana (+233)',
+        selectedLabel: '+233',
+        leading: RiderCountryFlag(country: 'GH'),
+      ),
+      RiderDropdownOption(
+        value: 'NG',
+        label: 'Nigeria (+234)',
+        selectedLabel: '+234',
+        leading: RiderCountryFlag(country: 'NG'),
+      ),
     ],
     onChanged: _busy
         ? null
@@ -341,6 +404,20 @@ class _RiderRegistrationState extends State<RiderRegistration> {
                         ],
                       ),
                       const SizedBox(height: 24),
+                      if (_hasStarted && !_canContinue) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _missingRequirements.join('\n'),
+                            style: const TextStyle(
+                              color: Color(0xFF8A3C12),
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       FilledButton(
                         onPressed: _canContinue && !_busy ? _register : null,
                         style: FilledButton.styleFrom(
