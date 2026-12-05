@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
@@ -116,12 +117,21 @@ class RiderSession {
   /// Platform build number (Android versionCode / iOS CFBundleVersion), sent
   /// as X-App-Build so the server can switch features off for old builds.
   static int? appBuild;
+
+  /// "version+build", sent as X-App-Version; the server stores it with each
+  /// policy acceptance as evidence of what the rider saw.
+  static String? appVersion;
   static Future<void>? _appBuildLoad;
   static Future<void> loadAppBuild() => _appBuildLoad ??= () async {
     try {
       final info = await PackageInfo.fromPlatform();
       final build = int.tryParse(info.buildNumber);
       if (build != null && build > 0) appBuild = build;
+      if (info.version.isNotEmpty) {
+        appVersion = info.buildNumber.isEmpty
+            ? info.version
+            : '${info.version}+${info.buildNumber}';
+      }
     } catch (_) {
       // Unknown build: the server treats it as below any minimum build.
     }
@@ -423,6 +433,15 @@ class RiderSession {
     await request('PATCH', path, body: body);
   }
 
+  /// The device locale as a BCP 47 tag (e.g. en-GH), for Accept-Language.
+  static String deviceLanguageTag() {
+    try {
+      return PlatformDispatcher.instance.locale.toLanguageTag();
+    } catch (_) {
+      return 'en';
+    }
+  }
+
   Future<dynamic> get(String path) => request('GET', path);
   Future<dynamic> post(String path, Map<String, dynamic> body) =>
       request('POST', path, body: body);
@@ -439,6 +458,8 @@ class RiderSession {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $_access',
         if (appBuild != null) 'X-App-Build': '$appBuild',
+        'X-App-Version': ?appVersion,
+        'Accept-Language': deviceLanguageTag(),
         ...?headers,
       });
       if (body != null) request.body = jsonEncode(body);

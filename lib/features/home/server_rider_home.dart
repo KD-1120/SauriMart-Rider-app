@@ -26,6 +26,7 @@ import '../reviews/rider_reviews.dart';
 import '../referrals/rider_referrals.dart';
 import '../support/rider_support_tickets.dart';
 import '../support/rider_support_chat.dart';
+import '../settings/delete_account.dart';
 import '../settings/rider_security.dart';
 import '../settings/rider_two_factor.dart' show ServerTwoFactorGateway;
 import '../maintenance/rider_maintenance.dart';
@@ -726,6 +727,14 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
               reviewAverage: data.reviewAverage,
               deliveryOfferGateway: ServerOfferGateway(session, _refresh),
               onRefresh: _refresh,
+              onDeleteAccountTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => RiderDeleteAccount(
+                    gateway: ServerAccountDeletionGateway(session),
+                    onDeleted: _endSession,
+                  ),
+                ),
+              ),
               onSecurityTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => RiderSecurity(

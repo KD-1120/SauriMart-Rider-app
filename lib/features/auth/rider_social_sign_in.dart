@@ -18,7 +18,7 @@ import '../../l10n/l10n.dart';
 
 /// A verified provider assertion to send to `POST /rider/auth/social`.
 class SocialCredential {
-  const SocialCredential(this.provider, this.idToken, {this.nonce});
+  const SocialCredential(this.provider, this.idToken, {this.nonce, this.authorizationCode});
 
   /// GOOGLE or APPLE.
   final String provider;
@@ -26,6 +26,10 @@ class SocialCredential {
 
   /// Apple only: the raw nonce whose SHA-256 Apple signed into the token.
   final String? nonce;
+
+  /// Apple only: the one-time authorization code. Account deletion sends it
+  /// so the server can revoke SauriMart's Apple tokens.
+  final String? authorizationCode;
 }
 
 /// Obtains Google and Apple ID tokens; tests supply a fake.
@@ -87,7 +91,7 @@ class NativeSocialIdentity implements SocialIdentity {
       );
       final token = credential.identityToken;
       if (token == null || token.isEmpty) throw StateError('Apple returned no identity token');
-      return SocialCredential('APPLE', token, nonce: raw);
+      return SocialCredential('APPLE', token, nonce: raw, authorizationCode: credential.authorizationCode);
     } on SignInWithAppleAuthorizationException catch (error) {
       if (error.code == AuthorizationErrorCode.canceled) return null;
       rethrow;

@@ -824,5 +824,39 @@
   "dropdownNoMatchingOptions": "No matching options.",
   "dropdownSearchOptions": "Search options",
   "sauriErrorStateSignOut": "Sign out",
-  "sauriMapMapAvailableOnAndroidAnd": "Map available on Android and iOS"
+  "sauriMapMapAvailableOnAndroidAnd": "Map available on Android and iOS",
+  "deleteAccountTitle": "Delete account",
+  "deleteAccountSubtitle": "Permanently close your SauriMart Rider account",
+  "deleteAccountWhatHappens": "What happens",
+  "deleteAccountErased": "Your name, contact details, ID documents, photos, payout account, vehicle details and location are erased, and you are signed out everywhere.",
+  "deleteAccountBalance": "Withdraw your balance first. If it is below the minimum withdrawal, contact support for a final settlement.",
+  "deleteAccountRecordsKept": "Payment and tax records are kept for six years without your name or contact details, as the law requires, then anonymised.",
+  "deleteAccountPermanent": "This cannot be undone. To ride again you would need a new account.",
+  "deleteAccountConfirmItsYou": "Confirm it’s you",
+  "deleteAccountNoMethod": "We can’t confirm it’s you from this device. Contact support to delete your account.",
+  "deleteAccountMethodPassword": "Enter my password",
+  "deleteAccountMethodGoogle": "Sign in with Google again",
+  "deleteAccountMethodApple": "Sign in with Apple again",
+  "deleteAccountMethodEmail": "Email me a code",
+  "deleteAccountPasswordLabel": "Password",
+  "deleteAccountCodeHint": "We’ll send a 6-digit code to {email}.",
+  "@deleteAccountCodeHint": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAccountEmailCodeLabel": "Email code",
+  "deleteAccountSendCode": "Send code",
+  "deleteAccountResendCode": "Resend",
+  "deleteAccountCodeSent": "Code sent. Check your email.",
+  "deleteAccountTotpLabel": "Authenticator code",
+  "deleteAccountUnderstand": "I understand my account will be deleted permanently.",
+  "deleteAccountButton": "Delete my account",
+  "deleteAccountDeleting": "Deleting…",
+  "deleteAccountDone": "Your account has been deleted.",
+  "deleteAccountFailedTitle": "Account not deleted",
+  "deleteAccountFailed": "We couldn’t delete your account. Please try again.",
+  "deleteAccountRetry": "Try again"
 }

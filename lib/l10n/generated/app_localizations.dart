@@ -3681,6 +3681,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Map available on Android and iOS'**
   String get sauriMapMapAvailableOnAndroidAnd;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently close your SauriMart Rider account'**
+  String get deleteAccountSubtitle;
+
+  /// No description provided for @deleteAccountWhatHappens.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens'**
+  String get deleteAccountWhatHappens;
+
+  /// No description provided for @deleteAccountErased.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name, contact details, ID documents, photos, payout account, vehicle details and location are erased, and you are signed out everywhere.'**
+  String get deleteAccountErased;
+
+  /// No description provided for @deleteAccountBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw your balance first. If it is below the minimum withdrawal, contact support for a final settlement.'**
+  String get deleteAccountBalance;
+
+  /// No description provided for @deleteAccountRecordsKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment and tax records are kept for six years without your name or contact details, as the law requires, then anonymised.'**
+  String get deleteAccountRecordsKept;
+
+  /// No description provided for @deleteAccountPermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. To ride again you would need a new account.'**
+  String get deleteAccountPermanent;
+
+  /// No description provided for @deleteAccountConfirmItsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it’s you'**
+  String get deleteAccountConfirmItsYou;
+
+  /// No description provided for @deleteAccountNoMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'We can’t confirm it’s you from this device. Contact support to delete your account.'**
+  String get deleteAccountNoMethod;
+
+  /// No description provided for @deleteAccountMethodPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter my password'**
+  String get deleteAccountMethodPassword;
+
+  /// No description provided for @deleteAccountMethodGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Google again'**
+  String get deleteAccountMethodGoogle;
+
+  /// No description provided for @deleteAccountMethodApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Apple again'**
+  String get deleteAccountMethodApple;
+
+  /// No description provided for @deleteAccountMethodEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email me a code'**
+  String get deleteAccountMethodEmail;
+
+  /// No description provided for @deleteAccountPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get deleteAccountPasswordLabel;
+
+  /// No description provided for @deleteAccountCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'We’ll send a 6-digit code to {email}.'**
+  String deleteAccountCodeHint(String email);
+
+  /// No description provided for @deleteAccountEmailCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email code'**
+  String get deleteAccountEmailCodeLabel;
+
+  /// No description provided for @deleteAccountSendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get deleteAccountSendCode;
+
+  /// No description provided for @deleteAccountResendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend'**
+  String get deleteAccountResendCode;
+
+  /// No description provided for @deleteAccountCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Code sent. Check your email.'**
+  String get deleteAccountCodeSent;
+
+  /// No description provided for @deleteAccountTotpLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticator code'**
+  String get deleteAccountTotpLabel;
+
+  /// No description provided for @deleteAccountUnderstand.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand my account will be deleted permanently.'**
+  String get deleteAccountUnderstand;
+
+  /// No description provided for @deleteAccountButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get deleteAccountButton;
+
+  /// No description provided for @deleteAccountDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting…'**
+  String get deleteAccountDeleting;
+
+  /// No description provided for @deleteAccountDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been deleted.'**
+  String get deleteAccountDone;
+
+  /// No description provided for @deleteAccountFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account not deleted'**
+  String get deleteAccountFailedTitle;
+
+  /// No description provided for @deleteAccountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn’t delete your account. Please try again.'**
+  String get deleteAccountFailed;
+
+  /// No description provided for @deleteAccountRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deleteAccountRetry;
 }
 
 class _AppLocalizationsDelegate

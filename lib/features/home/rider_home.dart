@@ -85,6 +85,7 @@ class RiderHome extends StatefulWidget {
     this.onDeliveryProgress,
     this.onOpenActiveDelivery,
     this.onSecurityTap,
+    this.onDeleteAccountTap,
     this.loadDeliveryEarnings,
     this.identityGateway,
     this.vehicleGateway,
@@ -123,6 +124,9 @@ class RiderHome extends StatefulWidget {
   final VoidCallback? onTicketsTap;
   final VoidCallback? onVehicleTap;
   final VoidCallback? onSecurityTap;
+
+  /// Opens account deletion from Settings; unset shows it as unavailable.
+  final VoidCallback? onDeleteAccountTap;
   final String profileCountry;
   final bool settingsAvailable;
   final Future<void> Function(DeliveryItem item, String action, String? pin)?
@@ -865,6 +869,7 @@ class _RiderHomeState extends State<RiderHome> {
                               ),
                             ),
                         onSecurity: widget.onSecurityTap,
+                        onDeleteAccount: widget.onDeleteAccountTap,
                         onPolicies: _policyGateway == null
                             ? null
                             : _openPolicies,

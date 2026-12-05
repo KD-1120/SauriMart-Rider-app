@@ -53,6 +53,25 @@ class FakePolicies implements PolicyGateway {
   }
 }
 
+/// A rider who joined after policies were switched on: blocked until they
+/// accept, with the deadline at their sign-up (no grace period).
+class NewRiderPolicies extends FakePolicies {
+  @override
+  Future<RiderPolicyStatus> status() async => RiderPolicyStatus(
+    blocked: !accepted,
+    requirements: [
+      RiderPolicy(
+        id: 'p1',
+        slug: 'terms',
+        version: '1',
+        title: 'Rider terms',
+        acceptedAt: accepted ? DateTime.utc(2026, 12, 5) : null,
+        deadline: DateTime.utc(2026, 12, 5),
+      ),
+    ],
+  );
+}
+
 class _PolicySession extends RiderSession {
   String? acceptedId;
   @override
@@ -187,6 +206,21 @@ void main() {
     expect(find.text('Accept policy'), findsNothing);
     expect(gateway.acceptCalls, 0);
   });
+  testWidgets('a blocked new rider is sent from home to the policies to accept', (tester) async {
+    final policies = NewRiderPolicies();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RiderHome(policyGateway: policies, profileCountry: 'GH'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Acceptance is overdue.'), findsOneWidget);
+
+    await tester.tap(find.text('Policies need your review'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RiderPolicies), findsOneWidget);
+  });
+
   testWidgets('home displays pending acceptance with deadline', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

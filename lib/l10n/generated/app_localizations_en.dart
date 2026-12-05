@@ -2050,4 +2050,95 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sauriMapMapAvailableOnAndroidAnd =>
       'Map available on Android and iOS';
+
+  @override
+  String get deleteAccountTitle => 'Delete account';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Permanently close your SauriMart Rider account';
+
+  @override
+  String get deleteAccountWhatHappens => 'What happens';
+
+  @override
+  String get deleteAccountErased =>
+      'Your name, contact details, ID documents, photos, payout account, vehicle details and location are erased, and you are signed out everywhere.';
+
+  @override
+  String get deleteAccountBalance =>
+      'Withdraw your balance first. If it is below the minimum withdrawal, contact support for a final settlement.';
+
+  @override
+  String get deleteAccountRecordsKept =>
+      'Payment and tax records are kept for six years without your name or contact details, as the law requires, then anonymised.';
+
+  @override
+  String get deleteAccountPermanent =>
+      'This cannot be undone. To ride again you would need a new account.';
+
+  @override
+  String get deleteAccountConfirmItsYou => 'Confirm it’s you';
+
+  @override
+  String get deleteAccountNoMethod =>
+      'We can’t confirm it’s you from this device. Contact support to delete your account.';
+
+  @override
+  String get deleteAccountMethodPassword => 'Enter my password';
+
+  @override
+  String get deleteAccountMethodGoogle => 'Sign in with Google again';
+
+  @override
+  String get deleteAccountMethodApple => 'Sign in with Apple again';
+
+  @override
+  String get deleteAccountMethodEmail => 'Email me a code';
+
+  @override
+  String get deleteAccountPasswordLabel => 'Password';
+
+  @override
+  String deleteAccountCodeHint(String email) {
+    return 'We’ll send a 6-digit code to $email.';
+  }
+
+  @override
+  String get deleteAccountEmailCodeLabel => 'Email code';
+
+  @override
+  String get deleteAccountSendCode => 'Send code';
+
+  @override
+  String get deleteAccountResendCode => 'Resend';
+
+  @override
+  String get deleteAccountCodeSent => 'Code sent. Check your email.';
+
+  @override
+  String get deleteAccountTotpLabel => 'Authenticator code';
+
+  @override
+  String get deleteAccountUnderstand =>
+      'I understand my account will be deleted permanently.';
+
+  @override
+  String get deleteAccountButton => 'Delete my account';
+
+  @override
+  String get deleteAccountDeleting => 'Deleting…';
+
+  @override
+  String get deleteAccountDone => 'Your account has been deleted.';
+
+  @override
+  String get deleteAccountFailedTitle => 'Account not deleted';
+
+  @override
+  String get deleteAccountFailed =>
+      'We couldn’t delete your account. Please try again.';
+
+  @override
+  String get deleteAccountRetry => 'Try again';
 }
