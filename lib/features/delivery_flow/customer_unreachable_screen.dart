@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/low_data_mode.dart';
 import 'customer_chat_screen.dart';
 import 'delivery_flow_gateway.dart';
 import 'delivery_flow_widgets.dart';
 import 'delivery_job.dart';
+import '../../l10n/l10n.dart';
 
 /// How the customer-unavailable flow ended.
 enum UnreachableResult { delivered, failed }
@@ -117,7 +119,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
         setState(() => _error = e.message == 'no phone' ? 'No phone number for this customer. Try chat.' : 'Could not open the phone app.');
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error is DeliveryActionException ? error.message : 'Could not record the contact. Please try again.');
+      if (mounted) setState(() => _error = error is DeliveryActionException ? error.message : context.l10n.customerUnreachableCouldNotRecordTheContact);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -130,7 +132,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
     });
     try {
       final photo = await (widget.pickImage ??
-          () => ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1600))();
+          () => ImagePicker().pickImage(source: ImageSource.camera, imageQuality: LowDataMode.photo.quality, maxWidth: LowDataMode.photo.maxWidth))();
       if (photo == null) return;
       final key = await widget.gateway.uploadPhoto(await photo.readAsBytes(), 'image/jpeg');
       final result = await widget.gateway.requestOverride(
@@ -141,7 +143,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
       );
       if (mounted) setState(() => _override = result);
     } catch (error) {
-      if (mounted) setState(() => _error = error is DeliveryActionException ? error.message : 'Could not send the request. Please try again.');
+      if (mounted) setState(() => _error = error is DeliveryActionException ? error.message : context.l10n.customerUnreachableCouldNotSendTheRequest);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -154,15 +156,15 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ListTile(title: Text('Why couldn’t you deliver?', style: TextStyle(fontFamily: 'Boing'))),
+            ListTile(title: Text(context.l10n.customerUnreachableWhyCouldnTYouDeliver, style: TextStyle(fontFamily: 'Boing'))),
             ListTile(
               leading: const Icon(Icons.door_front_door_outlined),
-              title: const Text('Customer isn’t at the address'),
+              title: Text(context.l10n.customerUnreachableCustomerIsnTAtThe),
               onTap: () => Navigator.pop(context, 'CUSTOMER_NOT_HOME'),
             ),
             ListTile(
               leading: const Icon(Icons.phone_disabled_outlined),
-              title: const Text('Customer isn’t answering'),
+              title: Text(context.l10n.customerUnreachableCustomerIsnTAnswering),
               onTap: () => Navigator.pop(context, 'CUSTOMER_UNREACHABLE'),
             ),
           ],
@@ -182,7 +184,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
       );
       if (mounted) Navigator.of(context).pop(UnreachableResult.failed);
     } catch (error) {
-      if (mounted) setState(() => _error = error is DeliveryActionException ? error.message : 'Could not update the delivery. Please try again.');
+      if (mounted) setState(() => _error = error is DeliveryActionException ? error.message : context.l10n.customerUnreachableCouldNotUpdateTheDelivery);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -198,7 +200,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
     final pending = _override.status == OverrideStatus.pending;
     return Scaffold(
       backgroundColor: riderSurface,
-      appBar: AppBar(backgroundColor: riderSurface, title: const Text('Customer unavailable')),
+      appBar: AppBar(backgroundColor: riderSurface, title: Text(context.l10n.customerUnreachableCustomerUnavailable)),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -224,28 +226,28 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Contact attempts: ${status?.contactAttempts ?? 0}',
+                    context.l10n.customerUnreachableContactAttempts(status?.contactAttempts ?? 0),
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              '1. Try to reach the customer',
+            Text(
+              context.l10n.customerUnreachable1TryToReachThe,
               style: TextStyle(fontFamily: 'Boing', fontSize: 16, color: riderInk),
             ),
             const SizedBox(height: 8),
             Row(
               children: [
-                FlowAction(icon: Icons.call_rounded, label: 'Call', highlight: true, onTap: _busy ? null : () => _contact('call')),
-                FlowAction(icon: Icons.sms_outlined, label: 'Text', onTap: _busy ? null : () => _contact('sms')),
-                FlowAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chat', onTap: _busy ? null : () => _contact('chat')),
+                FlowAction(icon: Icons.call_rounded, label: context.l10n.customerUnreachableCall, highlight: true, onTap: _busy ? null : () => _contact('call')),
+                FlowAction(icon: Icons.sms_outlined, label: context.l10n.customerUnreachableText, onTap: _busy ? null : () => _contact('sms')),
+                FlowAction(icon: Icons.chat_bubble_outline_rounded, label: context.l10n.customerUnreachableChat, onTap: _busy ? null : () => _contact('chat')),
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
-              '2. If they still can’t give the code',
+            Text(
+              context.l10n.customerUnreachable2IfTheyStillCan,
               style: TextStyle(fontFamily: 'Boing', fontSize: 16, color: riderInk),
             ),
             const SizedBox(height: 4),
@@ -270,9 +272,9 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
                 controller: _note,
                 maxLength: 300,
                 enabled: ready && !_busy,
-                decoration: const InputDecoration(
-                  labelText: 'Note for support (optional)',
-                  hintText: 'e.g. Customer is here but lost the text',
+                decoration: InputDecoration(
+                  labelText: context.l10n.customerUnreachableNoteForSupportOptional,
+                  hintText: context.l10n.customerUnreachableEGCustomerIsHere,
                   border: OutlineInputBorder(),
                   filled: true,
                   fillColor: Colors.white,
@@ -293,7 +295,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
             TextButton(
               onPressed: _busy || !ready || pending ? null : _fail,
               style: TextButton.styleFrom(foregroundColor: const Color(0xFFAF322B), minimumSize: const Size.fromHeight(46)),
-              child: const Text('Mark delivery as failed'),
+              child: Text(context.l10n.customerUnreachableMarkDeliveryAsFailed),
             ),
           ],
         ),

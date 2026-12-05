@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/app_theme.dart';
 import '../../../shared/rider_feedback.dart';
+import '../navigation_map_provider.dart';
 import 'offline_map_tiles.dart';
 import 'offline_region_manager.dart';
+import '../../../l10n/l10n.dart';
 
 typedef WifiCheck = Future<bool> Function();
 
@@ -48,9 +50,12 @@ class _OfflineRegionSectionState extends State<OfflineRegionSection> {
   Future<OfflineRegionManager> _resolveManager() async {
     final existing = widget.manager ?? _manager;
     if (existing != null) return existing;
-    const style = String.fromEnvironment('NAVIGATION_STYLE_URL');
+    // Map tiles download only for a MapLibre map; Google's tiles may not be
+    // stored for offline use.
     return _manager = await OfflineRegionManager.device(
-      mapTiles: Uri.tryParse(style)?.scheme == 'https' ? const MapLibreOfflineTiles(style) : null,
+      mapTiles: navigationMapProvider == NavigationMapProvider.mapLibre
+          ? const MapLibreOfflineTiles(navigationStyleUrl)
+          : null,
     );
   }
 
@@ -154,13 +159,13 @@ class _OfflineRegionSectionState extends State<OfflineRegionSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.download_for_offline_outlined, color: riderInk),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Offline map',
+                  context.l10n.offlineRegionSectionOfflineMap,
                   style: TextStyle(fontFamily: 'Boing', color: riderInk, fontSize: 17),
                 ),
               ),
@@ -173,7 +178,7 @@ class _OfflineRegionSectionState extends State<OfflineRegionSection> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (_region == null && _error == null)
-            const Text('No offline map is available for your area yet.')
+            Text(context.l10n.offlineRegionSectionNoOfflineMapIsAvailable)
           else ...[
             if (_region != null)
               Text(
@@ -185,8 +190,8 @@ class _OfflineRegionSectionState extends State<OfflineRegionSection> {
                 style: const TextStyle(color: Color(0xFF46566D)),
               ),
             const SizedBox(height: 6),
-            const Text(
-              'Keeps the map visible without signal. Turn-by-turn routes still need a connection for now.',
+            Text(
+              context.l10n.offlineRegionSectionKeepsTheMapVisibleWithout,
               style: TextStyle(color: Color(0xFF46566D), fontSize: 13),
             ),
             if (progress != null) ...[
@@ -203,8 +208,8 @@ class _OfflineRegionSectionState extends State<OfflineRegionSection> {
             ],
             if (!_onWifiNow && progress == null && (installed == null || updateAvailable)) ...[
               const SizedBox(height: 12),
-              const RiderInlineNotice(
-                message: 'You’re not on Wi-Fi. This download uses mobile data.',
+              RiderInlineNotice(
+                message: context.l10n.offlineRegionSectionYouReNotOnWi,
                 isError: false,
               ),
             ],
@@ -223,19 +228,19 @@ class _OfflineRegionSectionState extends State<OfflineRegionSection> {
                     child: Text(latest == null ? 'Try again' : 'Download'),
                   ),
                 if (updateAvailable && progress == null)
-                  FilledButton(onPressed: _install, child: const Text('Update')),
+                  FilledButton(onPressed: _install, child: Text(context.l10n.offlineRegionSectionUpdate)),
                 if (installed != null && progress == null)
                   OutlinedButton(
                     onPressed: () => _run((m, id) => m.remove(id)),
-                    child: const Text('Remove'),
+                    child: Text(context.l10n.commonRemove),
                   ),
                 if (installed != null && _hasPrevious && progress == null)
                   TextButton(
                     onPressed: () => _run((m, id) async => m.rollback(id)),
-                    child: const Text('Restore previous'),
+                    child: Text(context.l10n.offlineRegionSectionRestorePrevious),
                   ),
                 if (_region == null && _error != null)
-                  OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                  OutlinedButton(onPressed: _load, child: Text(context.l10n.commonTryAgain)),
               ],
             ),
           ],

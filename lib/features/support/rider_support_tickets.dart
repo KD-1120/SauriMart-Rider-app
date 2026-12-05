@@ -7,6 +7,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_dropdown.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import '../../l10n/l10n.dart';
 
 enum TicketStatus { open, inProgress, resolved }
 
@@ -133,8 +134,8 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
             showRiderNotice(
               context,
               type: RiderNoticeType.error,
-              title: 'Could not refresh',
-              message: 'Please check your connection and try again.',
+              title: context.l10n.commonCouldNotRefresh,
+              message: context.l10n.commonPleaseCheckYourConnectionAnd,
             );
           }
         }
@@ -217,8 +218,8 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                         excludeFromSemantics: true,
                       ),
                       const SizedBox(height: 24),
-                      const Text(
-                        'No support tickets yet',
+                      Text(
+                        context.l10n.supportTicketsNoSupportTicketsYet,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'Boing',
@@ -227,8 +228,8 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'You haven’t raised any support requests.\nNeed help with your account, earnings or deliveries?',
+                      Text(
+                        context.l10n.supportTicketsYouHavenTRaisedAny,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Color(0xFF46566D)),
                       ),
@@ -238,7 +239,7 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                         child: FilledButton.icon(
                           onPressed: _create,
                           icon: const Icon(Icons.add),
-                          label: const Text('New Ticket'),
+                          label: Text(context.l10n.supportTicketsNewTicket),
                         ),
                       ),
                     ],
@@ -278,7 +279,7 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
                               Icon(
                                 Icons.headset_mic_outlined,
@@ -288,7 +289,7 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                               SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'Need help?',
+                                  context.l10n.supportTicketsNeedHelp,
                                   style: TextStyle(
                                     fontFamily: 'Boing',
                                     color: Colors.white,
@@ -299,15 +300,15 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Create a support ticket and our team will get back to you as soon as possible.',
+                          Text(
+                            context.l10n.supportTicketsCreateASupportTicketAnd,
                             style: TextStyle(color: Colors.white),
                           ),
                           const SizedBox(height: 14),
                           FilledButton.icon(
                             onPressed: _create,
                             icon: const Icon(Icons.add),
-                            label: const Text('New Ticket'),
+                            label: Text(context.l10n.supportTicketsNewTicket),
                           ),
                         ],
                       ),
@@ -345,9 +346,9 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
               TextField(
                 onChanged: (value) =>
                     setState(() => _query = value.trim().toLowerCase()),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Search tickets...',
+                  hintText: context.l10n.supportTicketsSearchTickets,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -378,8 +379,8 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Need a hand? Create a ticket to get started.',
+                        Text(
+                          context.l10n.supportTicketsNeedAHandCreateA,
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -680,16 +681,17 @@ class _TicketFormState extends State<_TicketForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(backgroundColor: riderSurface),
     body: SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Heading(
-              'Create New Ticket',
-              'Tell us what’s going on and we’ll help you out.',
+            RiderPageHeader(
+              title: context.l10n.supportTicketsCreateNewTicket,
+              subtitle: context.l10n.supportTicketsTellUsWhatSGoing,
+              horizontalInset: 18,
+              onBack: () => Navigator.maybePop(context),
             ),
             const SizedBox(height: 24),
             Container(
@@ -698,7 +700,7 @@ class _TicketFormState extends State<_TicketForm> {
                 color: const Color(0xFFFFF0E4),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.headset_mic_outlined, color: riderInk, size: 32),
                   SizedBox(width: 14),
@@ -707,7 +709,7 @@ class _TicketFormState extends State<_TicketForm> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Need assistance?',
+                          context.l10n.supportTicketsNeedAssistance,
                           style: TextStyle(
                             fontFamily: 'Boing',
                             color: riderInk,
@@ -715,7 +717,7 @@ class _TicketFormState extends State<_TicketForm> {
                           ),
                         ),
                         Text(
-                          'Log an issue, ask a question or report a problem.',
+                          context.l10n.supportTicketsLogAnIssueAskA,
                         ),
                       ],
                     ),
@@ -724,23 +726,23 @@ class _TicketFormState extends State<_TicketForm> {
               ),
             ),
             const SizedBox(height: 20),
-            const Text('Ticket Subject *'),
+            Text(context.l10n.supportTicketsTicketSubject),
             const SizedBox(height: 8),
             TextField(
               controller: _subject,
               maxLength: 100,
               enabled: !_busy,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Payout not received',
+              decoration: InputDecoration(
+                hintText: context.l10n.supportTicketsEGPayoutNotReceived,
               ),
             ),
             const SizedBox(height: 12),
-            const Text('Category *'),
+            Text(context.l10n.supportTicketsCategory),
             const SizedBox(height: 8),
             RiderDropdown<String>(
               value: _category,
-              label: 'Category',
-              hint: 'Select a category',
+              label: context.l10n.supportTicketsCategory2,
+              hint: context.l10n.supportTicketsSelectACategory,
               options:
                   const [
                         'Earnings & Payouts',
@@ -761,7 +763,7 @@ class _TicketFormState extends State<_TicketForm> {
                   : (value) => setState(() => _category = value),
             ),
             const SizedBox(height: 18),
-            const Text('Message (Details) *'),
+            Text(context.l10n.supportTicketsMessageDetails),
             const SizedBox(height: 8),
             TextField(
               controller: _description,
@@ -769,12 +771,12 @@ class _TicketFormState extends State<_TicketForm> {
               minLines: 5,
               maxLines: 8,
               enabled: !_busy,
-              decoration: const InputDecoration(
-                hintText: 'Please provide as much detail as possible so we can assist you quickly.',
+              decoration: InputDecoration(
+                hintText: context.l10n.supportTicketsPleaseProvideAsMuchDetail,
               ),
             ),
             const SizedBox(height: 12),
-            const Text('Attachment (Optional)'),
+            Text(context.l10n.supportTicketsAttachmentOptional),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _busy ? null : _pickAttachment,
@@ -789,8 +791,8 @@ class _TicketFormState extends State<_TicketForm> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const Text(
-                      'JPG, PNG or PDF, up to 5 MB',
+                    Text(
+                      context.l10n.supportTicketsJpgPngOrPdfUp,
                       style: TextStyle(fontSize: 12, fontFamily: 'Poppins'),
                     ),
                   ],
@@ -804,14 +806,14 @@ class _TicketFormState extends State<_TicketForm> {
                   onPressed: _busy
                       ? null
                       : () => setState(() => _attachment = null),
-                  child: const Text('Remove attachment'),
+                  child: Text(context.l10n.supportTicketsRemoveAttachment),
                 ),
               ),
             if (widget.gateway == null)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 12),
                 child: Text(
-                  'Your ticket will be saved for this session. Submission is not connected yet.',
+                  context.l10n.supportTicketsYourTicketWillBeSaved,
                   style: TextStyle(color: Color(0xFF526581)),
                 ),
               ),
@@ -908,7 +910,7 @@ class _TicketConfirmation extends StatelessWidget {
               height: 52,
               child: FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('View Ticket Details'),
+                child: Text(context.l10n.supportTicketsViewTicketDetails),
               ),
             ),
             const SizedBox(height: 10),
@@ -916,7 +918,7 @@ class _TicketConfirmation extends StatelessWidget {
               height: 52,
               child: OutlinedButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Back to Tickets'),
+                child: Text(context.l10n.supportTicketsBackToTickets),
               ),
             ),
           ],
@@ -945,8 +947,8 @@ class _TicketError extends StatelessWidget {
               size: 80,
             ),
             const SizedBox(height: 20),
-            const Text(
-              'Couldn’t submit ticket',
+            Text(
+              context.l10n.supportTicketsCouldnTSubmitTicket,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Boing',
@@ -966,7 +968,7 @@ class _TicketError extends StatelessWidget {
               height: 52,
               child: FilledButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Return to Ticket'),
+                child: Text(context.l10n.supportTicketsReturnToTicket),
               ),
             ),
           ],
@@ -1043,7 +1045,7 @@ class _TicketDetailsState extends State<_TicketDetails> {
     child: Scaffold(
       appBar: AppBar(
         backgroundColor: riderSurface,
-        title: const Text('Ticket Details'),
+        title: Text(context.l10n.supportTicketsTicketDetails),
       ),
       body: SafeArea(
         child: Column(
@@ -1058,13 +1060,13 @@ class _TicketDetailsState extends State<_TicketDetails> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.attach_file, color: riderInk),
-                      title: const Text('Attachment'),
+                      title: Text(context.l10n.supportTicketsAttachment),
                       subtitle: Text(_ticket.attachment!.name),
                     ),
                   ],
                   const SizedBox(height: 24),
-                  const Text(
-                    'Conversation',
+                  Text(
+                    context.l10n.supportTicketsConversation,
                     style: TextStyle(
                       fontFamily: 'Boing',
                       fontSize: 20,
@@ -1072,7 +1074,7 @@ class _TicketDetailsState extends State<_TicketDetails> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  if (_ticket.messages.isEmpty) const Text('No messages yet.'),
+                  if (_ticket.messages.isEmpty) Text(context.l10n.supportTicketsNoMessagesYet),
                   for (final message in _ticket.messages)
                     Container(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -1108,8 +1110,8 @@ class _TicketDetailsState extends State<_TicketDetails> {
                       ),
                     ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Status History',
+                  Text(
+                    context.l10n.supportTicketsStatusHistory,
                     style: TextStyle(
                       fontFamily: 'Boing',
                       fontSize: 20,
@@ -1143,10 +1145,10 @@ class _TicketDetailsState extends State<_TicketDetails> {
                 child: RiderInlineNotice(message: _error!),
               ),
             if (widget.gateway == null || _ticket.isDraft)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: Text(
-                  'Messaging is available once support is connected.',
+                  context.l10n.supportTicketsMessagingIsAvailableOnceSupport,
                   style: TextStyle(color: Color(0xFF526581)),
                 ),
               )
@@ -1159,8 +1161,8 @@ class _TicketDetailsState extends State<_TicketDetails> {
                       child: TextField(
                         controller: _message,
                         enabled: !_busy,
-                        decoration: const InputDecoration(
-                          hintText: 'Write a message',
+                        decoration: InputDecoration(
+                          hintText: context.l10n.supportTicketsWriteAMessage,
                         ),
                       ),
                     ),
@@ -1169,7 +1171,7 @@ class _TicketDetailsState extends State<_TicketDetails> {
                           ? _reply
                           : null,
                       icon: const Icon(Icons.send),
-                      tooltip: 'Send message',
+                      tooltip: context.l10n.commonSendMessage,
                     ),
                   ],
                 ),

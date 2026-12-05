@@ -9,7 +9,7 @@ class _FixedRoad implements NavigationRoutingProvider {
   @override
   Future<NavigationRoute> route(
     NavigationPoint origin,
-    NavigationDestination destination,
+    NavigationDestination destination, {NavigationCourse? course}
   ) async => road;
 }
 

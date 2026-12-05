@@ -7,6 +7,7 @@ import '../sauri_notification.dart';
 import '../sauri_notification_hub.dart';
 import 'sauri_notification_card.dart';
 import 'sauri_notification_overlay.dart';
+import '../../../l10n/l10n.dart';
 
 /// In-app notification banner. One component covers every notification
 /// kind; the kind supplies the icon, colours, label and action.
@@ -146,7 +147,7 @@ class SauriNotificationBanner extends StatelessWidget {
                               foregroundColor: riderInk,
                               visualDensity: VisualDensity.compact,
                             ),
-                            child: const Text('Dismiss'),
+                            child: Text(context.l10n.sauriNotificationBannerDismiss),
                           ),
                         ],
                       ),
@@ -169,7 +170,7 @@ class SauriNotificationBanner extends StatelessWidget {
                   else
                     _IconAction(
                       icon: Icons.close_rounded,
-                      label: 'Dismiss notification',
+                      label: context.l10n.sauriNotificationBannerDismissNotification,
                       onTap: onDismiss,
                     ),
                   if (onToggleExpanded != null)

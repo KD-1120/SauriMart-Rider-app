@@ -7,6 +7,7 @@ import 'package:google_navigation_flutter/google_navigation_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
+import '../../l10n/l10n.dart';
 
 /// What a pin on the map stands for; decides its colour and glyph.
 enum SauriPinKind { pickup, dropoff, offer, rider }
@@ -173,9 +174,9 @@ class _SauriMapState extends State<SauriMap> {
     final override = SauriMap.debugBuilder;
     if (override != null) return override(context, widget);
     if (!SauriMap._platformSupported) {
-      return const ColoredBox(
+      return ColoredBox(
         color: Color(0xFFE8EEF4),
-        child: Center(child: Text('Map available on Android and iOS')),
+        child: Center(child: Text(context.l10n.sauriMapMapAvailableOnAndroidAnd)),
       );
     }
     final first = widget.pins.isNotEmpty ? widget.pins.first : null;

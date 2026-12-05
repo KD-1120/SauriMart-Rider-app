@@ -7,6 +7,9 @@ import '../identity/identity_verification_service.dart';
 import '../identity/rider_identity_verification.dart';
 import '../payout/rider_payout_method.dart';
 import '../vehicle/rider_vehicle.dart';
+import '../vehicle/vehicle_gateway.dart';
+import '../availability/rider_availability.dart';
+import '../../l10n/l10n.dart';
 
 class RiderOnboarding extends StatefulWidget {
   const RiderOnboarding({
@@ -76,7 +79,10 @@ class _RiderOnboardingState extends State<RiderOnboarding> {
             : IdentityCountry.ghana,
         gateway: ServerIdentityGateway(RiderSession.instance, widget.country),
       ),
-      4 => RiderVehicle(vehicles: _vehicles),
+      4 => RiderVehicle(
+        vehicles: _vehicles,
+        gateway: ServerVehicleGateway(RiderSession.instance),
+      ),
       _ => RiderPayoutMethod(country: widget.country),
     };
     await Navigator.push<dynamic>(
@@ -154,7 +160,7 @@ class _RiderOnboardingState extends State<RiderOnboarding> {
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: _page < 3 ? () => _setPage(3) : _next,
-                            child: const Text('Skip'),
+                            child: Text(context.l10n.onboardingSkip),
                           ),
                         ),
                       const SizedBox(height: 30),
@@ -237,10 +243,22 @@ class _RiderOnboardingState extends State<RiderOnboarding> {
                           ),
                         ),
                       ),
+                      // Optional: tell dispatch when you usually ride before starting.
+                      if (_page >= 6)
+                        TextButton(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => RiderAvailabilityScreen(
+                                gateway: ServerAvailabilityGateway(RiderSession.instance),
+                              ),
+                            ),
+                          ),
+                          child: Text(context.l10n.onboardingSetYourAvailability),
+                        ),
                       if (_page > 1 && _page < 6)
                         TextButton(
                           onPressed: () => _setPage(_page - 1),
-                          child: const Text('Back'),
+                          child: Text(context.l10n.commonBack),
                         ),
                     ],
                   ),

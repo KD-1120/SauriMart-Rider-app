@@ -8,11 +8,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/rider_services.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/low_data_mode.dart';
 import '../../shared/widgets/sauri_map.dart';
 import '../navigation/delivery_navigation.dart';
 import '../navigation/google_guidance_screen.dart' show GuidanceResult;
 import '../notifications/sauri_notification.dart';
 import '../notifications/sauri_notification_hub.dart';
+import '../safety/rider_safety.dart';
 import 'customer_chat_screen.dart';
 import 'customer_unreachable_screen.dart';
 import 'delivery_code_screen.dart';
@@ -22,6 +24,7 @@ import 'delivery_issue_screen.dart';
 import 'delivery_job.dart';
 import 'delivery_outcome_screen.dart';
 import 'geofence_monitor.dart';
+import '../../l10n/l10n.dart';
 
 /// The delivery the rider is on, from heading to pickup to handing over.
 ///
@@ -38,8 +41,12 @@ class ActiveDeliveryScreen extends StatefulWidget {
     this.announcer,
     this.notifications,
     this.launcher,
+    this.safetyGateway,
   });
   final String deliveryId;
+
+  /// SOS and trip sharing; defaults to the server.
+  final SafetyGateway? safetyGateway;
   final DeliveryFlowGateway gateway;
 
   /// Location fixes for geofencing; defaults to the on-duty worker.
@@ -76,7 +83,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
   final _routes = <String, List<(double, double)>>{};
 
   Future<void> _loadRoute(DeliveryStop stop) async {
-    if (_routes.containsKey(stop.id)) return;
+    if (_routes.containsKey(stop.id) || LowDataMode.on) return;
     _routes[stop.id] = const [];
     try {
       final route = await widget.gateway.route(stop);
@@ -120,7 +127,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
     )..addListener(_onGeofence);
     unawaited(_loadConfig());
     unawaited(_restoreAndRefresh());
-    _poll = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_refresh(silent: true)));
+    _poll = Timer.periodic(LowDataMode.poll(const Duration(seconds: 15)), (_) => unawaited(_refresh(silent: true)));
     // Pickup and customer wait timers tick every second.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       final stage = _job?.current?.stage;
@@ -181,6 +188,8 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
   }
 
   Future<void> _refresh({bool silent = false}) async {
+    // Screens closed by _finish return here afterwards; nothing more to load.
+    if (_finished) return;
     if (silent && _busy) return;
     final gateway = widget.gateway;
     if (gateway is ServerDeliveryFlowGateway) unawaited(_loadSupportContact(gateway));
@@ -261,9 +270,22 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
   void _finish(DeliveryOutcome outcome, DeliveryStop? stop) {
     if (_finished) return;
     _finished = true;
+    _poll?.cancel();
+    if (outcome == DeliveryOutcome.cancelled || outcome == DeliveryOutcome.reassigned) {
+      // The rider may be driving with guidance open: say it, not just show it.
+      unawaited(_geofence.announce(outcome == DeliveryOutcome.cancelled
+          ? 'This delivery was cancelled.'
+          : 'This delivery is no longer assigned to you.'));
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
+      final navigator = Navigator.of(context);
+      final self = ModalRoute.of(context);
+      // Whatever is open on top (turn-by-turn guidance, the code screen, chat,
+      // the customer-unavailable screen) closes first. Otherwise the outcome
+      // would replace that screen and leave this stale one underneath.
+      if (self != null && !self.isCurrent) navigator.popUntil((route) => route == self);
+      navigator.pushReplacement(
         MaterialPageRoute<void>(
           builder: (context) => DeliveryOutcomeScreen(
             outcome: outcome,
@@ -323,7 +345,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
       pickup: toPickup,
       batchId: job.batchId,
     );
-    if (!mounted) return;
+    if (!mounted || _finished) return;
     // Back from guidance: arrival may have happened meanwhile.
     unawaited(_refresh(silent: true));
     if (result == GuidanceResult.arrived) {
@@ -364,13 +386,13 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
     final result = await Navigator.of(context).push<DeliveryCodeResult>(
       MaterialPageRoute(builder: (_) => DeliveryCodeScreen(stop: stop, gateway: widget.gateway)),
     );
-    if (!mounted) return;
+    if (!mounted || _finished) return;
     if (result == DeliveryCodeResult.customerCannotGiveCode) {
       await _customerUnavailable(stop);
     } else {
       if (result == DeliveryCodeResult.unconfirmed) {
         setState(() => _unconfirmed = true);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Handover not confirmed. Checking delivery status.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.activeDeliveryHandoverNotConfirmedCheckingDelivery)));
       }
       await _refresh();
     }
@@ -392,7 +414,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
     if (_loading || job == null || stop == null) {
       return Scaffold(
         backgroundColor: riderSurface,
-        appBar: AppBar(backgroundColor: riderSurface, title: const Text('Active delivery')),
+        appBar: AppBar(backgroundColor: riderSurface, title: Text(context.l10n.activeDeliveryActiveDelivery)),
         body: Center(
           child: _loading
               ? const CircularProgressIndicator(color: riderAccent)
@@ -403,7 +425,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
                     children: [
                       Text(_error ?? 'Delivery unavailable', textAlign: TextAlign.center),
                       const SizedBox(height: 8),
-                      TextButton(onPressed: _refresh, child: const Text('Retry')),
+                      TextButton(onPressed: _refresh, child: Text(context.l10n.commonRetry)),
                     ],
                   ),
                 ),
@@ -446,7 +468,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
               child: Row(
                 children: [
                   IconButton.filledTonal(
-                    tooltip: 'Back',
+                    tooltip: context.l10n.commonBack,
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back, color: riderInk),
                   ),
@@ -454,11 +476,23 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
                   if (job.isBatch)
                     Chip(
                       backgroundColor: Colors.white,
-                      label: Text('Stop ${job.completedCount + 1} of ${job.stops.length}'),
+                      label: Text(context.l10n.activeDeliveryStopOf(job.completedCount + 1, job.stops.length)),
                     ),
                   const SizedBox(width: 8),
+                  IconButton.filled(
+                    tooltip: context.l10n.activeDeliverySafetyAndSos,
+                    style: IconButton.styleFrom(backgroundColor: const Color(0xFFC62828)),
+                    onPressed: () => openRiderSafety(
+                      context,
+                      deliveryId: stop.id,
+                      orderRef: stop.orderNumber,
+                      gateway: widget.safetyGateway,
+                    ),
+                    icon: const Icon(Icons.shield_outlined, color: Colors.white),
+                  ),
+                  const SizedBox(width: 8),
                   IconButton.filledTonal(
-                    tooltip: 'Can’t complete delivery',
+                    tooltip: context.l10n.activeDeliveryCanTCompleteDelivery,
                     onPressed: _busy || _unconfirmed ? null : () => _reportIssue(stop),
                     icon: const Icon(Icons.report_gmailerrorred_rounded, color: riderInk),
                   ),
@@ -508,7 +542,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
       ),
       if (_unconfirmed) ...[
         FlowNotice('Connection unavailable or update unconfirmed. Last confirmed: ${_confirmedAt?.toLocal().toString().substring(0, 16) ?? 'unknown'}. Reconnect and refresh before updating this delivery.'),
-        TextButton(onPressed: _refresh, child: const Text('Refresh delivery')),
+        TextButton(onPressed: _refresh, child: Text(context.l10n.activeDeliveryRefreshDelivery)),
         if (_supportEmail != null)
           TextButton.icon(
             onPressed: () async {
@@ -520,10 +554,10 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
                 if (mounted) setState(() => _error = 'Could not open email. Contact $_supportEmail when connected.');
               }
             },
-            icon: const Icon(Icons.email_outlined), label: const Text('Contact support'),
+            icon: const Icon(Icons.email_outlined), label: Text(context.l10n.commonContactSupport),
           )
-        else const Text('Support email is unavailable. Reconnect to load contact details.'),
-        if (_supportEmail != null) const Text('Your email app needs a connection to send your message.'),
+        else Text(context.l10n.activeDeliverySupportEmailIsUnavailableReconnect),
+        if (_supportEmail != null) Text(context.l10n.activeDeliveryYourEmailAppNeedsA),
         const SizedBox(height: 8),
       ],
       StageTimeline(stage: stage),
@@ -574,7 +608,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
         children: [
           FlowAction(
             icon: Icons.navigation_rounded,
-            label: 'Navigate',
+            label: context.l10n.activeDeliveryNavigate,
             highlight: stage == DeliveryStage.toPickup || stage == DeliveryStage.toDropoff,
             onTap: (toPickupLeg ? stop.pickup : stop.dropoff) == null ? null : () => _navigate(job, stop),
           ),
@@ -587,24 +621,24 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
           ),
           FlowAction(
             icon: Icons.chat_bubble_outline_rounded,
-            label: 'Chat',
+            label: context.l10n.activeDeliveryChat,
             onTap: toPickupLeg || _unconfirmed ? null : () => _openChat(stop),
           ),
           FlowAction(
             icon: Icons.copy_rounded,
-            label: 'Order #',
+            label: context.l10n.activeDeliveryOrder,
             onTap: stop.orderNumber == null
                 ? null
                 : () {
                     Clipboard.setData(ClipboardData(text: stop.orderNumber!));
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order number copied')));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.activeDeliveryOrderNumberCopied)));
                   },
           ),
         ],
       ),
       if (stage == DeliveryStage.atPickup && stop.items.isNotEmpty) ...[
         const SizedBox(height: 14),
-        const Text('Check the order', style: TextStyle(fontFamily: 'Boing', fontSize: 16, color: riderInk)),
+        Text(context.l10n.activeDeliveryCheckTheOrder, style: TextStyle(fontFamily: 'Boing', fontSize: 16, color: riderInk)),
         for (var i = 0; i < stop.items.length; i++)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -673,7 +707,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
           TextButton(
             onPressed: _busy ? null : () => _customerUnavailable(stop),
             style: TextButton.styleFrom(foregroundColor: riderInk, minimumSize: const Size.fromHeight(46)),
-            child: const Text('Customer can’t give the code?'),
+            child: Text(context.l10n.activeDeliveryCustomerCanTGiveThe),
           ),
         ];
       default:

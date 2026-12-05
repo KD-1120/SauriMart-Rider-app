@@ -8,6 +8,10 @@ import '../../services/rider_services.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import '../../l10n/l10n.dart';
+
+/// Delivery state of a message the rider sent from this device.
+enum SupportSendState { sent, sending, failed }
 
 class SupportChatMessage {
   const SupportChatMessage({
@@ -15,10 +19,12 @@ class SupportChatMessage {
     required this.text,
     required this.sentAt,
     required this.fromRider,
+    this.state = SupportSendState.sent,
   });
   final String id, text;
   final DateTime sentAt;
   final bool fromRider;
+  final SupportSendState state;
 }
 
 abstract class SupportChatGateway {
@@ -29,9 +35,17 @@ abstract class SupportChatGateway {
 class ServerSupportChatGateway implements SupportChatGateway {
   ServerSupportChatGateway(this.session);
   final RiderSession session;
+  /// `/rider/support/messages`; an older service without it (404) still
+  /// serves the same conversation at `/rider/messages`, read-only.
   @override
   Future<List<SupportChatMessage>> history() async {
-    final response = await session.get('/rider/support/messages');
+    dynamic response;
+    try {
+      response = await session.get('/rider/support/messages');
+    } on RiderApiException catch (error) {
+      if (error.statusCode != 404) rethrow;
+      response = await session.get('/rider/messages?limit=100');
+    }
     if (response is! List) {
       throw const FormatException('Invalid support message response');
     }
@@ -48,11 +62,21 @@ class ServerSupportChatGateway implements SupportChatGateway {
 
   @override
   Future<void> send(String message, String messageId) async {
-    await session.post('/rider/support/messages', {
-      'message': message,
-      'messageId': messageId,
-    });
+    try {
+      await session.post('/rider/support/messages', {
+        'message': message,
+        'messageId': messageId,
+      });
+    } on RiderApiException catch (error) {
+      if (error.statusCode == 404) throw const SupportChatSendUnavailable();
+      rethrow;
+    }
   }
+}
+
+/// The service can't take chat messages yet (it predates `/rider/support`).
+class SupportChatSendUnavailable implements Exception {
+  const SupportChatSendUnavailable();
 }
 
 String _messageId() {
@@ -86,6 +110,16 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
       _sending = false;
   String? _error, _sendId, _sendText;
   List<SupportChatMessage> _messages = [];
+
+  /// Messages sent from this device that history doesn't include yet. The
+  /// service keeps the client id, so an entry leaves once history has it.
+  final List<SupportChatMessage> _outbox = [];
+
+  List<SupportChatMessage> get _shown {
+    final ids = {for (final m in _messages) m.id};
+    _outbox.removeWhere((m) => ids.contains(m.id));
+    return [..._messages, ..._outbox];
+  }
   final _composer = TextEditingController();
   Timer? _timer;
 
@@ -155,6 +189,32 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
     _load(quiet: true);
   }
 
+  void _setOutbox(String id, SupportSendState state) {
+    final i = _outbox.indexWhere((m) => m.id == id);
+    if (i < 0) return;
+    final m = _outbox[i];
+    _outbox[i] = SupportChatMessage(id: m.id, text: m.text, sentAt: m.sentAt, fromRider: true, state: state);
+  }
+
+  /// Sends again with the same id, so the service stores it at most once.
+  Future<void> _retry(SupportChatMessage message) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _setOutbox(message.id, SupportSendState.sending);
+    });
+    try {
+      await widget.gateway.send(message.text, message.id);
+      if (!mounted) return;
+      setState(() => _setOutbox(message.id, SupportSendState.sent));
+      await _load(quiet: true);
+    } catch (_) {
+      if (mounted) setState(() => _setOutbox(message.id, SupportSendState.failed));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Future<void> _send() async {
     final text = _composer.text.trim();
     if (text.isEmpty || _sending) return;
@@ -162,20 +222,32 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
       _sendText = text;
       _sendId = _messageId();
     }
-    setState(() => _sending = true);
+    final id = _sendId!;
+    setState(() {
+      _sending = true;
+      _outbox.removeWhere((m) => m.id == id);
+      _outbox.add(SupportChatMessage(
+        id: id, text: text, sentAt: DateTime.now(), fromRider: true,
+        state: SupportSendState.sending,
+      ));
+      _composer.clear();
+    });
     try {
-      await widget.gateway.send(text, _sendId!);
+      await widget.gateway.send(text, id);
       if (!mounted) return;
-      if (_composer.text.trim() == text) _composer.clear();
+      setState(() => _setOutbox(id, SupportSendState.sent));
       _sendText = _sendId = null;
       await _load(quiet: true);
-    } catch (_) {
+    } catch (error) {
+      if (mounted) setState(() => _setOutbox(id, SupportSendState.failed));
       if (mounted) {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Message not sent',
-          message: 'Check your connection and try again.',
+          title: context.l10n.supportChatMessageNotSent,
+          message: error is SupportChatSendUnavailable
+              ? 'Chat messages aren’t available yet. Please open a support ticket instead.'
+              : 'Check your connection and try again.',
         );
       }
     } finally {
@@ -216,8 +288,8 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                 excludeFromSemantics: true,
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Chat with Support',
+              Text(
+                context.l10n.supportChatChatWithSupport,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Boing',
@@ -226,8 +298,8 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Get quick and reliable help from the SauriMart team, right in the app.',
+              Text(
+                context.l10n.supportChatGetQuickAndReliableHelp,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
@@ -247,11 +319,11 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                 'Get support for earnings, account, vehicle and more.',
               ),
               const SizedBox(height: 18),
-              FilledButton(onPressed: _begin, child: const Text('Start Chat')),
+              FilledButton(onPressed: _begin, child: Text(context.l10n.supportChatStartChat)),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Maybe later'),
+                child: Text(context.l10n.supportChatMaybeLater),
               ),
               const SizedBox(height: 20),
             ],
@@ -300,16 +372,16 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Support Chats',
+            Text(
+              context.l10n.supportChatSupportChats,
               style: TextStyle(
                 fontFamily: 'Boing',
                 color: riderInk,
                 fontSize: 30,
               ),
             ),
-            const Text(
-              'Your conversations with SauriMart Support.',
+            Text(
+              context.l10n.supportChatYourConversationsWithSaurimartSupport,
               style: TextStyle(color: Color(0xFF526581)),
             ),
             const SizedBox(height: 20),
@@ -317,7 +389,7 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
               const Expanded(child: Center(child: CircularProgressIndicator()))
             else if (_error != null) ...[
               Text(_error!),
-              TextButton(onPressed: _load, child: const Text('Retry')),
+              TextButton(onPressed: _load, child: Text(context.l10n.commonRetry)),
             ] else if (_messages.isEmpty)
               Expanded(
                 child: Center(
@@ -330,16 +402,16 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                         excludeFromSemantics: true,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'No support chats yet',
+                      Text(
+                        context.l10n.supportChatNoSupportChatsYet,
                         style: TextStyle(
                           fontFamily: 'Boing',
                           fontSize: 21,
                           color: riderInk,
                         ),
                       ),
-                      const Text(
-                        'Start a conversation when you need help.',
+                      Text(
+                        context.l10n.supportChatStartAConversationWhenYou,
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -359,8 +431,8 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                           color: riderAccent,
                         ),
                       ),
-                      title: const Text(
-                        'SauriMart Support',
+                      title: Text(
+                        context.l10n.supportChatSaurimartSupport,
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: riderInk,
@@ -407,7 +479,7 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
             _load(quiet: true);
           },
         ),
-        title: const Row(
+        title: Row(
           children: [
             CircleAvatar(
               backgroundColor: Color(0xFFFFEEE2),
@@ -415,7 +487,7 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
             ),
             SizedBox(width: 12),
             Text(
-              'SauriMart Support',
+              context.l10n.supportChatSaurimartSupport,
               style: TextStyle(
                 fontFamily: 'Boing',
                 color: riderInk,
@@ -429,16 +501,18 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
         child: Column(
           children: [
             Expanded(
-              child: _messages.isEmpty
-                  ? const Center(
-                      child: Text('Send a message to start the conversation.'),
+              child: _shown.isEmpty
+                  ? Center(
+                      child: Text(context.l10n.supportChatSendAMessageToStart),
                     )
-                  : ListView.builder(
+                  : Builder(builder: (context) {
+                    final shown = _shown;
+                    return ListView.builder(
                       reverse: true,
                       padding: const EdgeInsets.all(16),
-                      itemCount: _messages.length,
+                      itemCount: shown.length,
                       itemBuilder: (context, index) {
-                        final message = _messages[_messages.length - index - 1];
+                        final message = shown[shown.length - index - 1];
                         final time = MaterialLocalizations.of(context)
                             .formatTimeOfDay(
                               TimeOfDay.fromDateTime(message.sentAt),
@@ -468,19 +542,32 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                                   style: const TextStyle(color: riderInk),
                                 ),
                                 const SizedBox(height: 4),
-                                Text(
-                                  time,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Color(0xFF526581),
+                                if (message.state == SupportSendState.failed)
+                                  InkWell(
+                                    onTap: () => _retry(message),
+                                    child: Padding(
+                                      padding: EdgeInsets.only(top: 2),
+                                      child: Text(
+                                        context.l10n.supportChatNotSentTapToRetry,
+                                        style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    message.state == SupportSendState.sending ? 'Sending…' : time,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF526581),
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),
                         );
                       },
-                    ),
+                    );
+                  }),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -492,8 +579,8 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                       maxLength: 2000,
                       minLines: 1,
                       maxLines: 4,
-                      decoration: const InputDecoration(
-                        hintText: 'Type a message...',
+                      decoration: InputDecoration(
+                        hintText: context.l10n.supportChatTypeAMessage,
                         counterText: '',
                         border: OutlineInputBorder(),
                       ),
@@ -502,7 +589,7 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     onPressed: _sending ? null : _send,
-                    tooltip: 'Send message',
+                    tooltip: context.l10n.commonSendMessage,
                     icon: _sending
                         ? const SizedBox(
                             width: 18,

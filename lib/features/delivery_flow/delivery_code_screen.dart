@@ -5,9 +5,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/low_data_mode.dart';
 import 'delivery_flow_gateway.dart';
 import 'delivery_flow_widgets.dart';
 import 'delivery_job.dart';
+import '../../l10n/l10n.dart';
 
 /// What the code screen ended with.
 enum DeliveryCodeResult { delivered, customerCannotGiveCode, unconfirmed }
@@ -64,7 +66,7 @@ class _DeliveryCodeScreenState extends State<DeliveryCodeScreen> {
   Future<void> _takePhoto() async {
     try {
       final photo = await (widget.pickImage ??
-          () => ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1600))();
+          () => ImagePicker().pickImage(source: ImageSource.camera, imageQuality: LowDataMode.photo.quality, maxWidth: LowDataMode.photo.maxWidth))();
       if (photo != null && mounted) setState(() => _photo = photo);
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not open the camera.');
@@ -130,19 +132,19 @@ class _DeliveryCodeScreenState extends State<DeliveryCodeScreen> {
       backgroundColor: riderSurface,
       appBar: AppBar(
         backgroundColor: riderSurface,
-        title: const Text('Delivery code'),
+        title: Text(context.l10n.deliveryCodeDeliveryCode),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
           children: [
-            const Text(
-              'Ask the customer for their code',
+            Text(
+              context.l10n.deliveryCodeAskTheCustomerForTheir,
               style: TextStyle(fontFamily: 'Boing', fontSize: 24, color: riderInk),
             ),
             const SizedBox(height: 6),
             Text(
-              '${widget.stop.customerName} received a 4-digit code by text or in the SauriMart app.',
+              context.l10n.deliveryCodeReceivedA4DigitCode(widget.stop.customerName),
               style: const TextStyle(color: flowMuted, height: 1.4),
             ),
             const SizedBox(height: 28),
@@ -193,7 +195,7 @@ class _DeliveryCodeScreenState extends State<DeliveryCodeScreen> {
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(4),
                         ],
-                        decoration: const InputDecoration(labelText: 'Customer delivery code'),
+                        decoration: InputDecoration(labelText: context.l10n.deliveryCodeCustomerDeliveryCode),
                       ),
                     ),
                   ),
@@ -229,7 +231,7 @@ class _DeliveryCodeScreenState extends State<DeliveryCodeScreen> {
             TextButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(DeliveryCodeResult.customerCannotGiveCode),
               style: TextButton.styleFrom(foregroundColor: riderInk, minimumSize: const Size.fromHeight(46)),
-              child: const Text('Customer can’t give the code?'),
+              child: Text(context.l10n.deliveryCodeCustomerCanTGiveThe),
             ),
           ],
         ),

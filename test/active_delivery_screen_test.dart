@@ -644,6 +644,55 @@ void main() {
     expect(find.text('Stop 2 of 2'), findsOneWidget);
   });
 
+  testWidgets('a cancellation while guidance is open closes guidance, says so, and leaves no stale screen', (tester) async {
+    final pushes = StreamController<SauriNotification>.broadcast();
+    final announcer = RecordingAnnouncer();
+    final gateway = FakeGateway()..stop = stopAt('PICKED_UP');
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigatorKey,
+      home: const Scaffold(body: Text('Home')),
+    ));
+    navigatorKey.currentState!.push(MaterialPageRoute<void>(
+      builder: (_) => ActiveDeliveryScreen(
+        deliveryId: '1',
+        gateway: gateway,
+        fixes: const Stream.empty(),
+        announcer: announcer,
+        notifications: pushes.stream,
+        launcher: (_) async => true,
+      ),
+    ));
+    await settle(tester);
+    expect(find.text('Heading to customer'), findsOneWidget);
+
+    // Stand-in for turn-by-turn guidance opened from the delivery screen.
+    navigatorKey.currentState!.push(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Guidance')),
+    ));
+    await settle(tester);
+    expect(find.text('Guidance'), findsOneWidget);
+
+    gateway.stop = stopAt('CANCELLED');
+    pushes.add(SauriNotification.fromPush(
+      data: {'type': 'delivery_cancelled', 'delivery_id': '1', 'notification_id': 'c1'},
+    ));
+    await settle(tester);
+
+    expect(find.text('Guidance'), findsNothing);
+    expect(find.text('Delivery cancelled'), findsOneWidget);
+    expect(announcer.said, contains('This delivery was cancelled.'));
+
+    // Done goes back home, not to a stale delivery screen.
+    navigatorKey.currentState!.pop();
+    await settle(tester);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byType(ActiveDeliveryScreen), findsNothing);
+    await pushes.close();
+  });
+
   group('DeliveryActionException.fromApi', () {
     test('maps coded errors to rider guidance', () {
       DeliveryActionException? map(

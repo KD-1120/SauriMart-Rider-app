@@ -11,6 +11,9 @@ import 'features/notifications/widgets/sauri_notification_details.dart';
 import 'features/onboarding/rider_launch.dart';
 import 'services/rider_services.dart';
 import 'shared/app_theme.dart';
+import 'shared/crash_reporting.dart';
+import 'shared/low_data_mode.dart';
+import 'l10n/l10n.dart';
 import 'shared/rider_feedback.dart';
 
 /// Root navigator, used to open screens from notifications that arrive
@@ -19,10 +22,12 @@ final riderNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashReporting.install();
   ErrorWidget.builder = (_) => const RiderErrorWidget();
   registerNavigationLicenses();
   // Not awaited: startup must not wait on platform channels.
   unawaited(RiderSession.loadAppBuild());
+  unawaited(LowDataMode.load());
   final hub = SauriNotificationHub.instance;
   if (SauriPushService.supported) hub.alerts = SauriRingtonePlayer();
   hub.attachDetailsOpener((notification) {
@@ -45,7 +50,9 @@ class RiderApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'SauriMart Rider',
+      onGenerateTitle: (context) => context.l10n.appTitle,
+      localizationsDelegates: riderLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
       theme: riderTheme,
       navigatorKey: riderNavigatorKey,

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/low_data_mode.dart';
+import '../../l10n/l10n.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import 'rider_licenses.dart';
 
@@ -40,6 +42,7 @@ class RiderSettings extends StatefulWidget {
     this.onHelp,
     this.onPolicies,
     this.onDeleteAccount,
+    this.onSafety,
     this.initialNotifications = false,
   });
   final VoidCallback onBack;
@@ -50,7 +53,8 @@ class RiderSettings extends StatefulWidget {
       onNavigation,
       onHelp,
       onPolicies,
-      onDeleteAccount;
+      onDeleteAccount,
+      onSafety;
 
   @override
   State<RiderSettings> createState() => _RiderSettingsState();
@@ -69,85 +73,128 @@ class _RiderSettingsState extends State<RiderSettings> {
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
-      content: const Text(
-        'This feature will be available when your account is connected.',
+      content: Text(
+        context.l10n.settingsThisFeatureWillBeAvailable,
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+          child: Text(context.l10n.commonClose),
         ),
       ],
     ),
   );
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      RiderPageHeader(
-        horizontalInset: 18,
-        onBack: () {
-          if (_notifications) {
-            setState(() => _notifications = false);
-          } else {
-            widget.onBack();
-          }
-        },
-        title: _notifications ? 'Notifications' : 'Settings',
-        subtitle: _notifications
-            ? 'Choose which updates you want to receive.'
-            : 'Manage your app, account and preferences.',
-      ),
-      const SizedBox(height: 22),
-      if (_notifications) ..._notificationContent() else ..._settingsContent(),
-    ],
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 300),
+    transitionBuilder: (child, animation) => SlideTransition(
+      position: Tween<Offset>(
+        begin: Offset(
+          child.key == ValueKey(_notifications)
+              ? (_notifications ? 1 : -1)
+              : (_notifications ? -1 : 1),
+          0,
+        ),
+        end: Offset.zero,
+      ).animate(animation),
+      child: child,
+    ),
+    child: Column(
+      key: ValueKey(_notifications),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RiderPageHeader(
+          horizontalInset: 18,
+          onBack: () {
+            if (_notifications) {
+              setState(() => _notifications = false);
+            } else {
+              widget.onBack();
+            }
+          },
+          title: _notifications ? 'Notifications' : 'Settings',
+          subtitle: _notifications
+              ? 'Choose which updates you want to receive.'
+              : 'Manage your app, account and preferences.',
+        ),
+        const SizedBox(height: 22),
+        if (_notifications)
+          ..._notificationContent()
+        else
+          ..._settingsContent(),
+      ],
+    ),
   );
 
   List<Widget> _settingsContent() => [
     _SettingsRow(
       icon: Icons.notifications_none_outlined,
-      title: 'Notifications',
-      subtitle: 'Choose what updates you receive',
+      title: context.l10n.settingsNotifications,
+      subtitle: context.l10n.settingsChooseWhatUpdatesYouReceive,
       highlighted: true,
       onTap: () => setState(() => _notifications = true),
     ),
     const SizedBox(height: 8),
     _SettingsRow(
       icon: Icons.shield_outlined,
-      title: 'Security & Account',
-      subtitle: 'Password and account security',
+      title: context.l10n.settingsSecurityAccount,
+      subtitle: context.l10n.settingsPasswordAndAccountSecurity,
       onTap: widget.onSecurity ?? () => _unavailable('Security & Account'),
     ),
     const SizedBox(height: 8),
     _SettingsRow(
       icon: Icons.near_me_outlined,
-      title: 'Navigation',
-      subtitle: 'Manage navigation and practice mode',
+      title: context.l10n.settingsNavigation,
+      subtitle: context.l10n.settingsManageNavigationAndPracticeMode,
       onTap: widget.onNavigation ?? () => _unavailable('Navigation'),
+    ),
+    if (widget.onSafety != null) ...[
+      const SizedBox(height: 8),
+      _SettingsRow(
+        icon: Icons.health_and_safety_outlined,
+        title: context.l10n.settingsSafetyTitle,
+        subtitle: context.l10n.settingsSafetySubtitle,
+        onTap: widget.onSafety,
+      ),
+    ],
+    const SizedBox(height: 8),
+    ValueListenableBuilder<bool>(
+      valueListenable: LowDataMode.enabled,
+      builder: (context, on, _) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: SwitchListTile(
+          secondary: const Icon(Icons.data_saver_on_outlined, color: riderInk),
+          title: Text(context.l10n.settingsLowDataTitle, style: const TextStyle(color: riderInk, fontWeight: FontWeight.w600)),
+          subtitle: Text(context.l10n.settingsLowDataSubtitle),
+          value: on,
+          onChanged: (v) => LowDataMode.set(v),
+        ),
+      ),
     ),
     const SizedBox(height: 20),
     const _SectionLabel('Support'),
     const SizedBox(height: 8),
     _SettingsRow(
       icon: Icons.headset_mic_outlined,
-      title: 'Help Center',
-      subtitle: 'Get help, FAQs and support',
+      title: context.l10n.settingsHelpCenter,
+      subtitle: context.l10n.settingsGetHelpFaqsAndSupport,
       onTap: widget.onHelp ?? () => _unavailable('Help Center'),
     ),
     const SizedBox(height: 8),
     _SettingsRow(
       icon: Icons.description_outlined,
-      title: 'Terms & Policies',
-      subtitle: 'Terms, privacy and data use',
+      title: context.l10n.settingsTermsPolicies,
+      subtitle: context.l10n.settingsTermsPrivacyAndDataUse,
       onTap: widget.onPolicies ?? () => _unavailable('Terms & Policies'),
     ),
     const SizedBox(height: 20),
     const _SectionLabel('About'),
     const SizedBox(height: 8),
-    const _SettingsRow(
+    _SettingsRow(
       icon: Icons.info_outline,
-      title: 'App Version',
+      title: context.l10n.settingsAppVersion,
       trailing: '1.0.0 (1)',
     ),
     const SizedBox(height: 8),
@@ -155,8 +202,8 @@ class _RiderSettingsState extends State<RiderSettings> {
     // notice, registered in main.dart), which must reach shipped builds.
     _SettingsRow(
       icon: Icons.gavel_outlined,
-      title: 'Open-source licences',
-      subtitle: 'Software and data SauriMart Rider uses',
+      title: context.l10n.settingsOpenSourceLicences,
+      subtitle: context.l10n.settingsSoftwareAndDataSaurimartRider,
       onTap: () => Navigator.of(context).push<void>(
         MaterialPageRoute<void>(builder: (_) => const RiderLicenses()),
       ),
@@ -164,8 +211,8 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 12),
     _SettingsRow(
       icon: Icons.delete_outline,
-      title: 'Delete Account',
-      subtitle: 'Permanently close your rider account',
+      title: context.l10n.settingsDeleteAccount,
+      subtitle: context.l10n.settingsPermanentlyCloseYourRiderAccount,
       destructive: true,
       onTap: widget.onDeleteAccount ?? () => _unavailable('Delete Account'),
     ),
@@ -178,7 +225,7 @@ class _RiderSettingsState extends State<RiderSettings> {
         color: const Color(0xFF102E50),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.notifications_active, color: riderAccent, size: 38),
           SizedBox(width: 16),
@@ -187,7 +234,7 @@ class _RiderSettingsState extends State<RiderSettings> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Stay in the loop',
+                  context.l10n.settingsStayInTheLoop,
                   style: TextStyle(
                     fontFamily: 'Boing',
                     color: Colors.white,
@@ -196,7 +243,7 @@ class _RiderSettingsState extends State<RiderSettings> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Get important updates about deliveries, earnings and your account.',
+                  context.l10n.settingsGetImportantUpdatesAboutDeliveries,
                   style: TextStyle(color: Colors.white, fontSize: 13),
                 ),
               ],
@@ -208,8 +255,8 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 18),
     _NotificationRow(
       icon: Icons.inventory_2_outlined,
-      title: 'Delivery Requests',
-      subtitle: 'Get notified about new delivery requests',
+      title: context.l10n.settingsDeliveryRequests,
+      subtitle: context.l10n.settingsGetNotifiedAboutNewDelivery,
       value: widget.preferences.deliveryRequests,
       onChanged: (v) => widget.onPreferencesChanged(
         widget.preferences.copyWith(deliveryRequests: v),
@@ -218,8 +265,8 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 8),
     _NotificationRow(
       icon: Icons.local_shipping_outlined,
-      title: 'Delivery Updates',
-      subtitle: 'Updates on pickup, delivery and completion',
+      title: context.l10n.settingsDeliveryUpdates,
+      subtitle: context.l10n.settingsUpdatesOnPickupDeliveryAnd,
       value: widget.preferences.deliveryUpdates,
       onChanged: (v) => widget.onPreferencesChanged(
         widget.preferences.copyWith(deliveryUpdates: v),
@@ -228,8 +275,8 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 8),
     _NotificationRow(
       icon: Icons.account_balance_wallet_outlined,
-      title: 'Earnings & Payouts',
-      subtitle: 'Alerts about your earnings and payouts',
+      title: context.l10n.settingsEarningsPayouts,
+      subtitle: context.l10n.settingsAlertsAboutYourEarningsAnd,
       value: widget.preferences.earnings,
       onChanged: (v) =>
           widget.onPreferencesChanged(widget.preferences.copyWith(earnings: v)),
@@ -237,8 +284,8 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 8),
     _NotificationRow(
       icon: Icons.mail_outline,
-      title: 'Email Notifications',
-      subtitle: 'Verification and payout updates to your verified email',
+      title: context.l10n.settingsEmailNotifications,
+      subtitle: context.l10n.settingsVerificationAndPayoutUpdatesTo,
       value: widget.preferences.email,
       onChanged: (v) =>
           widget.onPreferencesChanged(widget.preferences.copyWith(email: v)),
@@ -246,9 +293,8 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 8),
     _NotificationRow(
       icon: Icons.sms_outlined,
-      title: 'SMS Alerts',
-      subtitle:
-          'Texts when a payout fails or your verification needs action',
+      title: context.l10n.settingsSmsAlerts,
+      subtitle: context.l10n.settingsTextsWhenAPayoutFails,
       value: widget.preferences.sms,
       onChanged: (v) =>
           widget.onPreferencesChanged(widget.preferences.copyWith(sms: v)),

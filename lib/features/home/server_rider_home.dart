@@ -9,6 +9,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../shared/widgets/sauri_error_state.dart';
 import '../../shared/widgets/sauri_error_kind.dart';
 import '../../shared/rider_money.dart';
+import '../../shared/low_data_mode.dart';
 import '../../shared/app_theme.dart';
 
 import '../../services/rider_services.dart';
@@ -19,14 +20,18 @@ import '../deliveries/rider_delivery_offer.dart';
 import '../delivery_flow/active_delivery_screen.dart';
 import '../delivery_flow/delivery_flow_gateway.dart';
 import '../earnings/rider_delivery_log.dart';
+import '../support/support_attachment_upload.dart';
 import '../earnings/rider_earnings.dart';
 import '../reviews/rider_reviews.dart';
 import '../referrals/rider_referrals.dart';
 import '../support/rider_support_tickets.dart';
 import '../support/rider_support_chat.dart';
 import '../settings/rider_security.dart';
+import '../settings/rider_two_factor.dart' show ServerTwoFactorGateway;
 import '../maintenance/rider_maintenance.dart';
 import '../identity/identity_verification_service.dart';
+import '../identity/kyc_upload.dart';
+import '../vehicle/vehicle_gateway.dart';
 import '../identity/rider_identity_verification.dart';
 import '../onboarding/rider_launch.dart';
 import '../auth/rider_sign_in.dart';
@@ -42,6 +47,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../navigation/google_guidance_screen.dart' show riderVehicleType;
 import 'rider_dashboard.dart';
 import 'rider_home.dart';
+import '../../l10n/l10n.dart';
 
 Map<String, dynamic> _object(dynamic value) =>
     Map<String, dynamic>.from(value as Map);
@@ -181,6 +187,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   String? _refreshError;
   RiderAppConfig _appConfig = const RiderAppConfig();
+  StreamSubscription<void>? _maintenanceSubscription;
   bool _loadingAppConfig = false;
   bool _didAutoResumeDelivery = false;
   @override
@@ -188,8 +195,12 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
     super.initState();
     _initial = _observed(_loadInitial());
     unawaited(_refreshAppConfig());
+    // A request refused for maintenance means the window has started.
+    _maintenanceSubscription = RiderSession.maintenanceSignals.stream.listen(
+      (_) => unawaited(_refreshAppConfig()),
+    );
     _observeConnectivity();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _timer = Timer.periodic(LowDataMode.poll(const Duration(seconds: 30)), (_) {
       unawaited(_refreshAppConfig());
       if (_data != null) _refresh().catchError((_) {});
     });
@@ -312,7 +323,9 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
         await session.get('/rider/app-config'),
       );
       if (config.supportEmail != null) {
-        try { await session.saveSupportEmail(config.supportEmail!); } catch (_) {}
+        try {
+          await session.saveSupportEmail(config.supportEmail!);
+        } catch (_) {}
       }
       if (mounted) setState(() => _appConfig = config);
     } catch (_) {
@@ -325,6 +338,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
   @override
   void dispose() {
     _timer?.cancel();
+    _maintenanceSubscription?.cancel();
     _connectivitySubscription?.cancel();
     _notificationSubscription?.cancel();
     if (_hub != null) WidgetsBinding.instance.removeObserver(this);
@@ -335,8 +349,12 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
     try {
       final result = await _load();
       _initialError = null;
-      if (!result.deliveries.any((item) => item.status == DeliveryStatus.active)) {
-        try { await session.clearDeliveryRecovery(); } catch (_) {}
+      if (!result.deliveries.any(
+        (item) => item.status == DeliveryStatus.active,
+      )) {
+        try {
+          await session.clearDeliveryRecovery();
+        } catch (_) {}
       }
       if (!_didAutoResumeDelivery) {
         _didAutoResumeDelivery = true;
@@ -355,8 +373,11 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
       return result;
     } catch (error) {
       _initialError = error;
-      if (!_didAutoResumeDelivery && session.signedIn &&
-          (error is SocketException || error is TimeoutException || error is http.ClientException ||
+      if (!_didAutoResumeDelivery &&
+          session.signedIn &&
+          (error is SocketException ||
+              error is TimeoutException ||
+              error is http.ClientException ||
               (error is RiderApiException && (error.statusCode ?? 0) >= 500))) {
         final recovery = await ServerDeliveryFlowGateway(session).recovery();
         final id = recovery?.job.current?.id;
@@ -536,8 +557,12 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
   Future<void> _performRefresh() async {
     try {
       final data = await _load();
-      if (!data.deliveries.any((item) => item.status == DeliveryStatus.active)) {
-        try { await session.clearDeliveryRecovery(); } catch (_) {}
+      if (!data.deliveries.any(
+        (item) => item.status == DeliveryStatus.active,
+      )) {
+        try {
+          await session.clearDeliveryRecovery();
+        } catch (_) {}
       }
       await _refreshAppConfig();
       if (mounted) {
@@ -595,9 +620,15 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
               : kind.description,
           actionLabel: kind.action,
           icon: kind.icon,
+          showCornerPattern: kind == SauriErrorKind.sessionExpired,
           loading: _initialLoading,
-          illustration:
-              kind == SauriErrorKind.offline || kind == SauriErrorKind.account
+          illustration: kind == SauriErrorKind.sessionExpired
+              ? Image.asset(
+                  'assets/brand/session-expired.webp',
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                )
+              : kind == SauriErrorKind.offline || kind == SauriErrorKind.account
               ? Image.asset(
                   'assets/brand/error-connection.png',
                   fit: BoxFit.contain,
@@ -637,9 +668,9 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
                 bottom: false,
                 child: ListTile(
                   leading: const Icon(Icons.build_outlined, color: riderAccent),
-                  title: const Text('Scheduled maintenance'),
-                  subtitle: const Text(
-                    'Your active delivery remains available while service permits.',
+                  title: Text(context.l10n.serverRiderHomeScheduledMaintenance),
+                  subtitle: Text(
+                    context.l10n.serverRiderHomeYourActiveDeliveryRemainsAvailable,
                   ),
                   trailing: TextButton(
                     onPressed: () => Navigator.of(context).push<void>(
@@ -649,7 +680,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
                         ),
                       ),
                     ),
-                    child: const Text('Support'),
+                    child: Text(context.l10n.serverRiderHomeSupport),
                   ),
                 ),
               ),
@@ -665,7 +696,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
                     onPressed: () {
                       _refresh().catchError((_) {});
                     },
-                    child: const Text('Retry'),
+                    child: Text(context.l10n.commonRetry),
                   ),
                 ),
               ),
@@ -689,6 +720,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
               verifiedIdentityDetails: data.verifiedIdentityDetails,
               vehicleAdded: data.vehicleAdded,
               identityGateway: ServerIdentityGateway(session, data.country),
+              vehicleGateway: ServerVehicleGateway(session),
               reviews: data.reviews,
               reviewTotal: data.reviewTotal,
               reviewAverage: data.reviewAverage,
@@ -704,6 +736,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
                       });
                     },
                     onPasswordChanged: () => _endSession(signIn: true),
+                    twoFactor: ServerTwoFactorGateway(session),
                   ),
                 ),
               ),
@@ -728,7 +761,10 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
                   result['currency'],
                   data.earnings.currency,
                 );
-                return '${riderCurrencySymbol(currency)}${(amount / 100).toStringAsFixed(2)}';
+                return DeliveryEarnings(
+                  formatRiderMinor(amount, currency),
+                  breakdown: deliveryEarningsBreakdown(result, currency),
+                );
               },
               onContactSupport: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
@@ -772,50 +808,8 @@ class ServerIdentityGateway implements IdentitySubmissionGateway {
   final String country;
   final http.Client? client;
 
-  Future<String> _upload(String field, Uint8List bytes) async {
-    final String contentType;
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xff &&
-        bytes[1] == 0xd8 &&
-        bytes[2] == 0xff) {
-      contentType = 'image/jpeg';
-    } else if (bytes.length >= 8 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4e &&
-        bytes[3] == 0x47) {
-      contentType = 'image/png';
-    } else if (bytes.length >= 12 &&
-        String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
-        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
-      contentType = 'image/webp';
-    } else {
-      throw const FormatException('Unsupported identity image format');
-    }
-    final intent = _object(
-      await session.post('/rider/kyc/upload-intent', {
-        'field': field,
-        'contentType': contentType,
-      }),
-    );
-    final uri = Uri.parse(intent['uploadUrl'] as String);
-    if (uri.scheme != 'https') {
-      throw const FormatException('Invalid upload URL');
-    }
-    final uploadClient = client ?? http.Client();
-    late http.Response response;
-    try {
-      response = await uploadClient
-          .put(uri, headers: {'Content-Type': contentType}, body: bytes)
-          .timeout(const Duration(seconds: 30));
-    } finally {
-      if (client == null) uploadClient.close();
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw RiderApiException('Could not upload the image.');
-    }
-    return intent['key'] as String;
-  }
+  Future<String> _upload(String field, Uint8List bytes) =>
+      uploadKycImage(session, field, bytes, client: client);
 
   @override
   Future<void> submitForReview(IdentityEvidence evidence) async {
@@ -883,7 +877,7 @@ class _ServerReferralsState extends State<_ServerReferrals> {
                   _future = next;
                 });
               },
-              child: const Text('Could not load referrals. Retry'),
+              child: Text(context.l10n.serverRiderHomeCouldNotLoadReferralsRetry),
             ),
           ),
         );
@@ -1078,7 +1072,7 @@ class RiderHomeData {
       return DeliveryLogEntry(
         title: _text(
           row['description'],
-          _text(row['reason'], 'Wallet transaction'),
+          walletReasonLabel(row['reason'] as String?),
         ),
         activity: row['delivery_id'] != null
             ? LogActivity.delivery
@@ -1109,7 +1103,9 @@ class RiderHomeData {
         )
         .toList();
     // Google navigation routes motorbikes as two-wheelers (google_guidance_screen.dart).
-    riderVehicleType = me['vehicle_type'] is String ? me['vehicle_type'] as String : null;
+    riderVehicleType = me['vehicle_type'] is String
+        ? me['vehicle_type'] as String
+        : null;
     return RiderHomeData(
       name: _text(me['name'], ''),
       email: _text(me['email'], ''),
@@ -1199,7 +1195,7 @@ class _ServerTicketsState extends State<_ServerTickets> {
                   _future = next;
                 });
               },
-              child: const Text('Could not load support tickets. Retry'),
+              child: Text(context.l10n.serverRiderHomeCouldNotLoadSupportTickets),
             ),
           ),
         );
@@ -1213,7 +1209,7 @@ class _ServerTicketsState extends State<_ServerTickets> {
   );
 }
 
-class _TicketGateway implements SupportTicketGateway {
+class _TicketGateway implements SupportTicketAttachmentGateway {
   final _session = RiderSession.instance;
   SupportTicket _map(Map<String, dynamic> row, List<TicketMessage> messages) {
     final status = _text(row['status']);
@@ -1249,10 +1245,39 @@ class _TicketGateway implements SupportTicketGateway {
   }
 
   @override
+  Future<SupportTicket> submitWithAttachment({
+    required String subject,
+    required String category,
+    required String description,
+    required SupportAttachment attachment,
+  }) async {
+    final key = await uploadSupportAttachment(_session, attachment);
+    final ticket = await submit(
+      subject: subject,
+      category: category,
+      description: description,
+      attachmentKey: key,
+      attachmentName: attachment.name,
+    );
+    return SupportTicket(
+      id: ticket.id,
+      reference: ticket.reference,
+      subject: ticket.subject,
+      category: ticket.category,
+      submittedAt: ticket.submittedAt,
+      status: ticket.status,
+      messages: ticket.messages,
+      attachment: attachment,
+    );
+  }
+
+  @override
   Future<SupportTicket> submit({
     required String subject,
     required String category,
     required String description,
+    String? attachmentKey,
+    String? attachmentName,
   }) async {
     final serverCategory = switch (category) {
       'Earnings & Payouts' => 'PAYOUT_ISSUE',
@@ -1265,6 +1290,8 @@ class _TicketGateway implements SupportTicketGateway {
         'subject': subject,
         'category': serverCategory,
         'message': description,
+        'attachment_key': ?attachmentKey,
+        'attachment_name': ?attachmentName,
       }),
     );
     return _map(row, [

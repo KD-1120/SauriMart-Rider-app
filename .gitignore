@@ -43,6 +43,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+
+# Temporary files from image conversion tools, and golden-test failure output
+image-convert-*
+**/test/failures/
 
 # Widget Preview related
 .widget_preview/

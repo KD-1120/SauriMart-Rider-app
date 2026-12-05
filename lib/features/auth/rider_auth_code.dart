@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../../shared/rider_feedback.dart';
 import '../../services/rider_services.dart';
 
@@ -9,6 +10,7 @@ import '../home/server_rider_home.dart';
 import '../onboarding/rider_onboarding.dart';
 import 'rider_reset_password.dart';
 import '../../shared/widgets/auth_city_footer.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -31,6 +33,7 @@ class RiderVerifyCode extends StatelessWidget {
     this.resetToken,
     this.country,
     this.emailSent = true,
+    this.authenticator = false,
   });
 
   final String? email;
@@ -39,6 +42,10 @@ class RiderVerifyCode extends StatelessWidget {
   final bool registration;
   final String? country;
   final bool emailSent;
+
+  /// The sign-in challenge asks for the authenticator app (or a recovery
+  /// code) instead of an emailed code.
+  final bool authenticator;
 
   @override
   Widget build(BuildContext context) => _AuthCodeForm(
@@ -49,6 +56,7 @@ class RiderVerifyCode extends StatelessWidget {
     registration: registration,
     country: country,
     emailSent: emailSent,
+    authenticator: authenticator,
   );
 }
 
@@ -61,6 +69,7 @@ class _AuthCodeForm extends StatefulWidget {
     this.registration = false,
     this.country,
     this.emailSent = true,
+    this.authenticator = false,
   });
 
   final bool verify;
@@ -70,6 +79,7 @@ class _AuthCodeForm extends StatefulWidget {
   final bool registration;
   final String? country;
   final bool emailSent;
+  final bool authenticator;
 
   @override
   State<_AuthCodeForm> createState() => _AuthCodeFormState();
@@ -78,9 +88,13 @@ class _AuthCodeForm extends StatefulWidget {
 class _AuthCodeFormState extends State<_AuthCodeForm> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _recovery = TextEditingController();
   String _code = '';
   bool _busy = false;
   bool _emailSent = true;
+
+  /// Authenticator challenge answered with a recovery code instead.
+  bool _useRecovery = false;
 
   @override
   void initState() {
@@ -100,8 +114,8 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
         setState(() => _emailSent = true);
         showRiderNotice(
           context,
-          title: 'Code sent',
-          message: 'Check your email for a new verification code.',
+          title: context.l10n.authCodeCodeSent,
+          message: context.l10n.authCodeCheckYourEmailForA,
         );
       }
     } catch (_) {
@@ -109,8 +123,8 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Could not send code',
-          message: 'Please try again. If the verification session expired, start again.',
+          title: context.l10n.authCodeCouldNotSendCode,
+          message: context.l10n.authCodePleaseTryAgainIfThe,
         );
       }
     } finally {
@@ -121,6 +135,7 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
   @override
   void dispose() {
     _email.dispose();
+    _recovery.dispose();
     super.dispose();
   }
 
@@ -150,8 +165,8 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
           showRiderNotice(
             context,
             type: RiderNoticeType.error,
-            title: 'Could not send code',
-            message: 'Please check your connection and try again.',
+            title: context.l10n.authCodeCouldNotSendCode,
+            message: context.l10n.commonPleaseCheckYourConnectionAnd,
           );
         }
       } finally {
@@ -180,8 +195,8 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
           showRiderNotice(
             context,
             type: RiderNoticeType.error,
-            title: 'Could not verify code',
-            message: 'The code may be incorrect or expired. Please try again.',
+            title: context.l10n.authCodeCouldNotVerifyCode,
+            message: context.l10n.authCodeTheCodeMayBeIncorrect,
           );
         }
       } finally {
@@ -205,6 +220,12 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
           } catch (_) {
             /* Setup remains accessible from home. */
           }
+        } else if (widget.authenticator) {
+          await RiderSession.instance.verifySecondFactor(
+            widget.otpToken!,
+            otp: _useRecovery ? null : _code,
+            recoveryCode: _useRecovery ? _recovery.text.trim() : null,
+          );
         } else {
           await RiderSession.instance.verify(widget.otpToken!, _code);
         }
@@ -223,10 +244,12 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
           showRiderNotice(
             context,
             type: RiderNoticeType.error,
-            title: 'Could not verify code',
+            title: context.l10n.authCodeCouldNotVerifyCode,
             message: riderErrorMessage(
               error,
-              unauthorized: 'This code may be incorrect or expired. Check it and try again.',
+              unauthorized: widget.authenticator
+                  ? 'This code may be incorrect or already used. After several wrong tries, sign-in pauses for 15 minutes.'
+                  : 'This code may be incorrect or expired. Check it and try again.',
               fallback: 'We couldn’t verify the code. Please try again.',
             ),
           );
@@ -239,14 +262,14 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Verification unavailable'),
-        content: const Text(
-          'Code verification requires a connection to SauriMart.',
+        title: Text(context.l10n.authCodeVerificationUnavailable),
+        content: Text(
+          context.l10n.authCodeCodeVerificationRequiresAConnection,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.commonClose),
           ),
         ],
       ),
@@ -285,24 +308,9 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                               child: Column(
                                 children: [
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: IconButton(
-                                      tooltip: 'Back',
-                                      onPressed: () =>
-                                          Navigator.maybePop(context),
-                                      style: IconButton.styleFrom(
-                                        backgroundColor: Colors.white,
-                                        foregroundColor: _navy,
-                                        minimumSize: const Size.square(46),
-                                        side: const BorderSide(
-                                          color: Color(0xFFDCE4EE),
-                                        ),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.arrow_back_rounded,
-                                      ),
-                                    ),
+                                  RiderHeaderControls(
+                                    horizontalInset: 24,
+                                    onBack: () => Navigator.maybePop(context),
                                   ),
                                   const SizedBox(height: 24),
                                   Image.asset(
@@ -318,7 +326,9 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                   Semantics(
                                     header: true,
                                     child: Text(
-                                      verify
+                                      widget.authenticator
+                                          ? 'Two-Step Verification'
+                                          : verify
                                           ? 'OTP Verification'
                                           : 'Forgot Password?',
                                       textAlign: TextAlign.center,
@@ -333,7 +343,11 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                   ),
                                   const SizedBox(height: 14),
                                   Text(
-                                    verify
+                                    widget.authenticator
+                                        ? (_useRecovery
+                                              ? 'Enter one of the recovery codes you saved when you turned on two-step verification. Each code works once.'
+                                              : 'Open your authenticator app and enter the 6-digit code for SauriMart Rider.')
+                                        : verify
                                         ? (!_emailSent
                                               ? 'We could not send your code. Try sending it again.'
                                               : widget.email == null ||
@@ -349,14 +363,42 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                     ),
                                   ),
                                   const SizedBox(height: 28),
-                                  if (verify && widget.otpToken != null)
+                                  if (verify &&
+                                      widget.otpToken != null &&
+                                      !widget.authenticator)
                                     TextButton(
                                       onPressed: _busy ? null : _resend,
-                                      child: const Text('Resend email code'),
+                                      child: Text(context.l10n.authCodeResendEmailCode),
                                     ),
                                   Form(
                                     key: _form,
-                                    child: verify
+                                    child: widget.authenticator && _useRecovery
+                                        ? TextFormField(
+                                            key: const Key(
+                                              'recovery-code-field',
+                                            ),
+                                            controller: _recovery,
+                                            textCapitalization:
+                                                TextCapitalization.characters,
+                                            autocorrect: false,
+                                            decoration: InputDecoration(
+                                              labelText: context.l10n.authCodeRecoveryCode,
+                                              hintText: context.l10n.authCodeXxxxxXxxxx,
+                                              border: OutlineInputBorder(),
+                                            ),
+                                            onFieldSubmitted: (_) => _submit(),
+                                            validator: (value) =>
+                                                (value ?? '')
+                                                        .replaceAll(
+                                                          RegExp(r'[\s-]'),
+                                                          '',
+                                                        )
+                                                        .length ==
+                                                    10
+                                                ? null
+                                                : 'Enter the 10-character recovery code.',
+                                          )
+                                        : verify
                                         ? _VerificationCodeInput(
                                             onSubmitted: _submit,
                                             onChanged: (code) => _code = code,
@@ -364,7 +406,7 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                         : TextFormField(
                                             controller: _email,
                                             decoration: InputDecoration(
-                                              labelText: 'Email Address',
+                                              labelText: context.l10n.authCodeEmailAddress,
                                               labelStyle: const TextStyle(
                                                 color: Color(0xFF566A91),
                                               ),
@@ -432,6 +474,23 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                       ),
                                     ),
                                   ),
+                                  if (widget.authenticator) ...[
+                                    const SizedBox(height: 10),
+                                    TextButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => setState(() {
+                                              _useRecovery = !_useRecovery;
+                                              _code = '';
+                                              _recovery.clear();
+                                            }),
+                                      child: Text(
+                                        _useRecovery
+                                            ? 'Use authenticator app instead'
+                                            : 'Use a recovery code',
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -540,7 +599,7 @@ class _VerificationCodeInputState extends State<_VerificationCodeInput> {
                 for (var index = 0; index < _length; index++)
                   Expanded(
                     child: Semantics(
-                      label: 'Digit ${index + 1} of $_length',
+                      label: context.l10n.authCodeDigitOf(index + 1, _length),
                       child: TextField(
                         controller: _digits[index],
                         focusNode: _focusNodes[index],

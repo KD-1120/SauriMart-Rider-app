@@ -1,0 +1,828 @@
+{
+  "@@locale": "en",
+  "appTitle": "SauriMart Rider",
+  "@appTitle": {
+    "description": "App name shown by the operating system."
+  },
+  "settingsSafetyTitle": "Safety",
+  "settingsSafetySubtitle": "SOS, emergency calls and trip sharing",
+  "settingsLowDataTitle": "Low-data mode",
+  "settingsLowDataSubtitle": "Refresh less often, smaller photos, map on request",
+  "safetyScreenTitle": "Safety",
+  "safetyHoldForSos": "Press and hold to alert SauriMart",
+  "safetyCallEmergency": "Call emergency services",
+  "safetyCallEmergencySubtitle": "Police, ambulance and fire · {number}",
+  "@safetyCallEmergencySubtitle": {
+    "description": "Subtitle under the emergency call button.",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "112"
+      }
+    }
+  },
+  "safetyAlerted": "SauriMart safety team alerted",
+  "safetyImSafe": "I'm safe",
+  "availabilityTitle": "Availability & shifts",
+  "shiftPlacesLeft": "{count, plural, =1{1 place left} other{{count} places left}}",
+  "@shiftPlacesLeft": {
+    "description": "Seats remaining on a shift.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "streakDays": "{days}-day streak",
+  "@streakDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "authCodeDigitOf": "Digit {value} of {length}",
+  "@authCodeDigitOf": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "authCodeEmailAddress": "Email Address",
+  "authCodeXxxxxXxxxx": "XXXXX-XXXXX",
+  "authCodeRecoveryCode": "Recovery code",
+  "authCodeResendEmailCode": "Resend email code",
+  "commonClose": "Close",
+  "authCodeCodeVerificationRequiresAConnection": "Code verification requires a connection to SauriMart.",
+  "authCodeVerificationUnavailable": "Verification unavailable",
+  "authCodeCouldNotVerifyCode": "Could not verify code",
+  "authCodeTheCodeMayBeIncorrect": "The code may be incorrect or expired. Please try again.",
+  "commonPleaseCheckYourConnectionAnd": "Please check your connection and try again.",
+  "authCodeCouldNotSendCode": "Could not send code",
+  "authCodePleaseTryAgainIfThe": "Please try again. If the verification session expired, start again.",
+  "authCodeCheckYourEmailForA": "Check your email for a new verification code.",
+  "authCodeCodeSent": "Code sent",
+  "commonContinue": "Continue",
+  "registrationTermsConditions": "Terms & Conditions",
+  "registrationAgreeToTheTermsAnd": "Agree to the terms and conditions",
+  "registrationPleaseInputYourInformation": "Please input your information",
+  "registrationLetSGetStarted": "Let's get Started",
+  "registrationNigeria234": "Nigeria (+234)",
+  "registrationGhana233": "Ghana (+233)",
+  "commonCountry": "Country",
+  "resetPasswordResetPassword": "Reset Password",
+  "resetPasswordBeAtLeast8Characters": "✓  Be at least 8 characters long\n✓  Include an uppercase letter (A–Z)\n✓  Include a number (0–9)",
+  "resetPasswordPasswordMust": "Password must:",
+  "resetPasswordChooseANewPasswordFor": "Choose a new password for your account.",
+  "resetPasswordNewPassword": "New Password",
+  "resetPasswordThisIsAPreviewYour": "This is a preview. Your password has not been changed.",
+  "resetPasswordPasswordResetUnavailable": "Password reset unavailable",
+  "resetPasswordCouldNotResetPasswordPlease": "Could not reset password. Please try again.",
+  "resetPasswordYouCanNowSignIn": "You can now sign in with your new password.",
+  "resetPasswordPasswordUpdated": "Password updated",
+  "commonBack": "Back",
+  "signInSignIn": "Sign In",
+  "signInForgotPassword": "Forgot password?",
+  "signInSignInToYourRider": "Sign in to your rider account to continue.",
+  "signInWelcomeBack": "Welcome back",
+  "signInCouldNotSignIn": "Could not sign in",
+  "socialSignInUseADifferentEmail": "Use a different email",
+  "socialSignInPhoneNumber": "Phone number",
+  "socialSignInNigeria": "Nigeria",
+  "socialSignInGhana": "Ghana",
+  "socialSignInVerificationCode": "Verification code",
+  "socialSignInEmailAddress": "Email address",
+  "socialSignInCouldNotContinue": "Could not continue",
+  "socialSignInContinueWithApple": "Continue with Apple",
+  "socialSignInContinueWithGoogle": "Continue with Google",
+  "socialSignInG": "G",
+  "socialSignInCouldNotContinueWith": "Could not continue with {providerName}",
+  "@socialSignInCouldNotContinueWith": {
+    "placeholders": {
+      "providerName": {
+        "type": "Object"
+      }
+    }
+  },
+  "availabilityBook": "Book",
+  "commonCancel": "Cancel",
+  "availabilityAddTimeOn": "Add time on {value}",
+  "@availabilityAddTimeOn": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "availabilityNotAvailable": "Not available",
+  "availabilityNoShiftsAreOpenRight": "No shifts are open right now.",
+  "availabilityShiftsDispatchHasOpenedFor": "Shifts dispatch has opened for the next two weeks. Changes close an hour before the start.",
+  "availabilityBookAShift": "Book a shift",
+  "availabilityHelpsDispatchPlanCoverYou": "Helps dispatch plan cover. You can still go online at any time.",
+  "availabilityWhenYouUsuallyRide": "When you usually ride",
+  "commonRetry": "Retry",
+  "availabilityAvailabilitySaved": "Availability saved.",
+  "availabilityThatOverlapsAnotherTimeOn": "That overlaps another time on {value}.",
+  "@availabilityThatOverlapsAnotherTimeOn": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "availabilityTheEndTimeMustBe": "The end time must be after the start time.",
+  "availableDeliveriesViewOffer": "View offer",
+  "availableDeliveriesShowMap": "Show map",
+  "availableDeliveriesLowDataModeIsOn": "Low-data mode is on",
+  "availableDeliveriesShowAll": "Show all",
+  "availableDeliveriesShowingOffersWithLocations": "Showing offers with locations",
+  "availableDeliveriesRefreshDeliveries": "Refresh deliveries",
+  "availableDeliveriesShowAllDeliveryLocations": "Show all delivery locations",
+  "availableDeliveriesLocationsAreApproximate": "Locations are approximate",
+  "availableDeliveriesExpandOrCollapseDeliveryList": "Expand or collapse delivery list",
+  "availableDeliveriesAvailableDeliveries": "Available Deliveries",
+  "commonCouldNotRefresh": "Could not refresh",
+  "availableDeliveriesDropOff": "Drop-off: {merchant}",
+  "@availableDeliveriesDropOff": {
+    "placeholders": {
+      "merchant": {
+        "type": "Object"
+      }
+    }
+  },
+  "availableDeliveriesPickup": "Pickup: {merchant}",
+  "@availableDeliveriesPickup": {
+    "placeholders": {
+      "merchant": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveriesPendingBids": "Pending bids",
+  "deliveriesAllBatchStops": "All batch stops",
+  "deliveriesNoDeliveries": "No {statusName} deliveries",
+  "@deliveriesNoDeliveries": {
+    "placeholders": {
+      "statusName": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveriesManageYourDeliveryRequestsAnd": "Manage your delivery requests and history.",
+  "commonDeliveries": "Deliveries",
+  "deliveriesCouldNotRefreshDeliveriesPlease": "Could not refresh deliveries. Please try again.",
+  "deliveriesDeliveryUpdatesWillBeAvailable": "Delivery updates will be available when connected.",
+  "deliveryDetailsNavigateTo": "Navigate to {label}",
+  "@deliveryDetailsNavigateTo": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveryDetailsGetHelp": "Get Help",
+  "deliveryDetailsTotalEarned": "Total Earned",
+  "deliveryDetailsDeliveryEarnings": "Delivery Earnings",
+  "deliveryDetailsNavigateAllStopsInThis": "Navigate all stops in this batch",
+  "deliveryDetailsDeliveryTime": "Delivery Time",
+  "deliveryDetailsDropOffLocation": "Drop-off Location",
+  "deliveryDetailsPickupLocation": "Pickup Location",
+  "deliveryDetailsOrderNumberCopied": "Order number copied.",
+  "deliveryDetailsCopied": "Copied",
+  "deliveryDetailsCopyOrderNumber": "Copy order number",
+  "deliveryDetailsReviewYourDeliveryInformation": "Review your delivery information.",
+  "deliveryDetailsDeliveryDetails": "Delivery Details",
+  "deliveryDetailsSupportWillBeAvailableWhen": "Support will be available when your account is connected.",
+  "deliveryDetailsCustomerPin": "Customer PIN",
+  "deliveryOfferDropOff": "Drop-off: {dropoff} ({dropoffDistance})",
+  "@deliveryOfferDropOff": {
+    "placeholders": {
+      "dropoff": {
+        "type": "Object"
+      },
+      "dropoffDistance": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveryOfferPickup": "Pickup: {pickup} ({pickupDistance})",
+  "@deliveryOfferPickup": {
+    "placeholders": {
+      "pickup": {
+        "type": "Object"
+      },
+      "pickupDistance": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveryOfferBackToAvailableDeliveries": "Back to available deliveries",
+  "deliveryOfferViewDelivery": "View delivery",
+  "deliveryOfferRidersInterested": "Riders interested",
+  "deliveryOfferMatchingEndsIn": "Matching ends in",
+  "deliveryOfferDeclineWithoutAReason": "Decline without a reason",
+  "deliveryOfferSubmitDecline": "Submit decline",
+  "deliveryOfferGoBack": "Go back",
+  "deliveryOfferAddANoteOptional": "Add a note (optional)",
+  "deliveryOfferWouldYouLikeToTell": "Would you like to tell us why you can’t take this delivery?",
+  "deliveryOfferDecline": "Decline",
+  "deliveryOfferOfferExpiresIn": "Offer expires in",
+  "deliveryOfferReviewTheDeliveryAndAccept": "Review the delivery and accept if you’re available.",
+  "activeDeliveryCustomerCanTGiveThe": "Customer can’t give the code?",
+  "activeDeliveryCheckTheOrder": "Check the order",
+  "activeDeliveryOrderNumberCopied": "Order number copied",
+  "activeDeliveryOrder": "Order #",
+  "activeDeliveryChat": "Chat",
+  "activeDeliveryNavigate": "Navigate",
+  "activeDeliveryYourEmailAppNeedsA": "Your email app needs a connection to send your message.",
+  "activeDeliverySupportEmailIsUnavailableReconnect": "Support email is unavailable. Reconnect to load contact details.",
+  "commonContactSupport": "Contact support",
+  "activeDeliveryRefreshDelivery": "Refresh delivery",
+  "activeDeliveryCanTCompleteDelivery": "Can’t complete delivery",
+  "activeDeliverySafetyAndSos": "Safety and SOS",
+  "activeDeliveryStopOf": "Stop {value} of {stops}",
+  "@activeDeliveryStopOf": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      },
+      "stops": {
+        "type": "Object"
+      }
+    }
+  },
+  "activeDeliveryActiveDelivery": "Active delivery",
+  "activeDeliveryHandoverNotConfirmedCheckingDelivery": "Handover not confirmed. Checking delivery status.",
+  "commonSendMessage": "Send message",
+  "customerChatTypeAMessage": "Type a message",
+  "customerChatNoMessagesYetYouCan": "No messages yet. You can contact the customer here.",
+  "customerChatCustomerChat": "Customer chat",
+  "customerChatMessageNotConfirmedRetryTo": "Message not confirmed. Retry to send it safely.",
+  "customerUnreachableMarkDeliveryAsFailed": "Mark delivery as failed",
+  "customerUnreachableEGCustomerIsHere": "e.g. Customer is here but lost the text",
+  "customerUnreachableNoteForSupportOptional": "Note for support (optional)",
+  "customerUnreachable2IfTheyStillCan": "2. If they still can’t give the code",
+  "customerUnreachableChat": "Chat",
+  "customerUnreachableText": "Text",
+  "customerUnreachableCall": "Call",
+  "customerUnreachable1TryToReachThe": "1. Try to reach the customer",
+  "customerUnreachableContactAttempts": "Contact attempts: {value}",
+  "@customerUnreachableContactAttempts": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "customerUnreachableCustomerUnavailable": "Customer unavailable",
+  "customerUnreachableCouldNotUpdateTheDelivery": "Could not update the delivery. Please try again.",
+  "customerUnreachableCustomerIsnTAnswering": "Customer isn’t answering",
+  "customerUnreachableCustomerIsnTAtThe": "Customer isn’t at the address",
+  "customerUnreachableWhyCouldnTYouDeliver": "Why couldn’t you deliver?",
+  "customerUnreachableCouldNotSendTheRequest": "Could not send the request. Please try again.",
+  "customerUnreachableCouldNotRecordTheContact": "Could not record the contact. Please try again.",
+  "deliveryCodeCustomerCanTGiveThe": "Customer can’t give the code?",
+  "deliveryCodeCustomerDeliveryCode": "Customer delivery code",
+  "deliveryCodeReceivedA4DigitCode": "{customerName} received a 4-digit code by text or in the SauriMart app.",
+  "@deliveryCodeReceivedA4DigitCode": {
+    "placeholders": {
+      "customerName": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveryCodeAskTheCustomerForTheir": "Ask the customer for their code",
+  "deliveryCodeDeliveryCode": "Delivery code",
+  "deliveryFlowWidgetsStepOf4": "Step {value} of 4: {value2}",
+  "@deliveryFlowWidgetsStepOf4": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      },
+      "value2": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveryIssueAddDetailsOptional": "Add details (optional)",
+  "deliveryIssueWhatSTheProblem": "What’s the problem?",
+  "deliveryIssueCanTCompleteDelivery": "Can’t complete delivery",
+  "deliveryIssueCouldNotReportTheProblem": "Could not report the problem. Please try again.",
+  "deliveryIssueReport": "Report",
+  "deliveryIssueGoBack": "Go back",
+  "deliveryIssueReportThisDelivery": "Report this delivery?",
+  "deliveryOutcomeBackToHome": "Back to home",
+  "deliveryOutcomeNextStop": "Next stop: {dropoffAddress}",
+  "@deliveryOutcomeNextStop": {
+    "placeholders": {
+      "dropoffAddress": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveryOutcomeYouEarned": "You earned",
+  "earningsInsightsSetAWeeklyGoal": "Set a weekly goal",
+  "earningsInsightsDeliverTodayToKeepIt": "Deliver today to keep it going.",
+  "earningsInsightsSave": "Save",
+  "commonRemove": "Remove",
+  "earningsInsightsDeliveriesPerWeek": "Deliveries per week",
+  "earningsInsightsWeeklyGoal": "Weekly goal",
+  "deliveryLogViewThisMonth": "View This Month",
+  "deliveryLogResetFilters": "Reset Filters",
+  "deliveryLogWeCouldnTFindAny": "We couldn’t find any deliveries or transactions for the selected filters.",
+  "deliveryLogNoActivityForTheseFilters": "No activity for these filters.",
+  "deliveryLogAllTime": "All Time",
+  "deliveryLogLastMonth": "Last Month",
+  "deliveryLogThisMonth": "This Month",
+  "deliveryLogDateFilter": "Date filter",
+  "deliveryLogWallet": "Wallet",
+  "deliveryLogDelivery": "Delivery",
+  "deliveryLogAllActivities": "All Activities",
+  "deliveryLogActivityFilter": "Activity filter",
+  "deliveryLogARecordOfYourDeliveries": "A record of your deliveries and transactions.",
+  "deliveryLogDeliveryLog": "Delivery Log",
+  "earningsSeeDetails": "See Details",
+  "earningsDeliveriesLast7Days": "Deliveries (last 7 days)",
+  "earningsNoEarningsYet": "No earnings yet.",
+  "commonWeeklySummary": "Weekly summary",
+  "earningsTotalEarnings": "Total Earnings",
+  "earningsLast7Days": "Last 7 Days",
+  "earningsMinimumWithdrawal": "Minimum withdrawal: {value}.",
+  "@earningsMinimumWithdrawal": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "earningsSetUpPayoutMethod": "Set up payout method",
+  "earningsAutomaticPayout": "Automatic payout",
+  "earningsCurrentBalance": "Current Balance",
+  "earningsTrackYourBalanceAndDelivery": "Track your balance and delivery earnings.",
+  "earningsEarnings": "Earnings",
+  "earningsWillBeAvailableWhenYour": "{action} will be available when your account is connected.",
+  "@earningsWillBeAvailableWhenYour": {
+    "placeholders": {
+      "action": {
+        "type": "Object"
+      }
+    }
+  },
+  "weeklySummaryRating": "Rating",
+  "weeklySummaryReferralBonuses": "Referral bonuses",
+  "weeklySummaryBestDay": "Best day",
+  "weeklySummaryGoOnlineToReceiveDelivery": "Go online to receive delivery requests near you.",
+  "weeklySummaryYourFirstEarningWeekIn": "Your first earning week in a while. Nice work!",
+  "commonTryAgain": "Try again",
+  "weeklySummaryNextWeek": "Next week",
+  "weeklySummaryPreviousWeek": "Previous week",
+  "weeklySummaryYourEarningsAndDeliveriesMonday": "Your earnings and deliveries, Monday to Sunday.",
+  "dashboardView": "View",
+  "dashboardAvailableRequests": "Available Requests",
+  "dashboardAvailableBalance": "Available balance",
+  "dashboardWelcomeBack": "Welcome back,",
+  "homeMatchingInProgress": "Matching in progress",
+  "homePoliciesNeedYourReview": "Policies need your review",
+  "homeDeliveryInProgress": "Delivery in progress",
+  "homeSetUp": "Set up",
+  "homeSetUpAPayoutMethod": "Set up a payout method to receive your earnings.",
+  "homeNotificationPreferencesAreNotConnected": "Notification preferences are not connected yet.",
+  "homePreferencesNotSaved": "Preferences not saved",
+  "homeAccountSettingsAreNotConnected": "Account settings are not connected yet.",
+  "homeSettings": "Settings",
+  "homeAccount": "Account",
+  "homeEarnings": "Earnings",
+  "homeHome": "Home",
+  "homeRequestNoLongerAvailable": "Request no longer available",
+  "homeCouldNotUpdateYourOffline": "Could not update your offline status. Check your connection.",
+  "homeStatusUpdateUnavailable": "Status update unavailable",
+  "homeUnableToChangeAvailability": "Unable to change availability",
+  "homeLocationUpdateUnavailable": "Location update unavailable",
+  "homeSaurimartUsesYourLocationWhile": "SauriMart uses your location while you are online, including when the app is in the background, to find deliveries and share your progress. Allow location all the time in device settings.",
+  "homeLocationWhileOnline": "Location while online",
+  "homeYourIdentityAndVehicleMust": "Your identity and vehicle must be approved before you can go online. Open Account to continue setup.",
+  "homeCompleteVerification": "Complete verification",
+  "homeReviewPolicies": "Review policies",
+  "homeNotNow": "Not now",
+  "homeReviewAndAcceptTheRequired": "Review and accept the required policies to continue.",
+  "homePolicyAcceptanceRequired": "Policy acceptance required",
+  "serverRiderHomeCouldNotLoadSupportTickets": "Could not load support tickets. Retry",
+  "serverRiderHomeCouldNotLoadReferralsRetry": "Could not load referrals. Retry",
+  "serverRiderHomeSupport": "Support",
+  "serverRiderHomeYourActiveDeliveryRemainsAvailable": "Your active delivery remains available while service permits.",
+  "serverRiderHomeScheduledMaintenance": "Scheduled maintenance",
+  "identityVerificationLivenessCheck": "Liveness check",
+  "identityVerificationYourIdentityDetailsHaveBeen": "Your identity details have been saved. Your application can enter review once all required identity and vehicle details are complete.",
+  "identityVerificationEditDocumentDetails": "Edit document details",
+  "identityVerificationLivenessCheckCompleted": "Liveness check completed",
+  "identityVerificationIdNumberMatched": "ID number matched",
+  "identityVerificationYourDocumentAndLivenessCheck": "Your document and liveness check are ready to submit for review.",
+  "identityVerificationBackToDocument": "Back to document",
+  "identityVerificationLookAtTheCameraAnd": "Look at the camera and follow the on-screen instructions. Find a well-lit place and remove anything covering your face.",
+  "identityVerificationIdNumber": "ID number",
+  "identityVerificationNigeria": "Nigeria",
+  "identityVerificationGhana": "Ghana",
+  "identityVerificationEnterYourIdNumberThen": "Enter your ID number, then photograph your document in a well-lit place.",
+  "identityVerificationHelpKeepSaurimartSecureFor": "Help keep SauriMart secure for everyone.",
+  "identityVerificationASaferCommunity": "A safer community",
+  "identityVerificationReceiveYourEarningsInYour": "Receive your earnings in your chosen account.",
+  "identityVerificationGetPaid": "Get paid",
+  "identityVerificationGetVerifiedToGoOnline": "Get verified to go online and receive delivery requests.",
+  "identityVerificationAccessDeliveries": "Access deliveries",
+  "identityVerificationWhyVerifyYourIdentity": "Why verify your identity?",
+  "identityVerificationVerifyYourIdentityToActivate": "Verify your identity to activate your rider account and start receiving deliveries.",
+  "identityVerificationReviewDetails": "Review Details",
+  "identityVerificationToUpdateVerifiedIdentityInformation": "To update verified identity information, open Account and raise a support ticket.",
+  "identityVerificationDocumentImageIsNotAvailable": "Document image is not available.",
+  "identityVerificationUploadedDocument2": "Uploaded Document",
+  "identityVerificationVerificationDetails": "Verification Details",
+  "identityVerificationYourIdentityHasBeenVerified": "Your identity has been verified and your account is all set.",
+  "identityVerificationVerified": "Verified",
+  "identityVerificationVerifyYourIdentityToKeep": "Verify your identity to keep your rider account active.",
+  "identityVerificationView": "View",
+  "identityVerificationUnableToLoadTheDocument": "Unable to load the document. Please try again.",
+  "identityVerificationUploadedDocument": "Uploaded document",
+  "identityVerificationOpenAppSettings": "Open app settings",
+  "maintenanceCheckAgain": "Check again",
+  "maintenanceViewActiveDelivery": "View active delivery",
+  "maintenanceOnAnActiveDeliveryYou": "On an active delivery? You can still view your delivery and contact support when service is available.",
+  "maintenanceTimesMayChangeWeLl": "Times may change. We’ll keep you updated.",
+  "maintenanceScheduledMaintenance": "Scheduled maintenance",
+  "deliveryNavigationOpenMapsApp": "Open maps app",
+  "googleGuidanceOpenInMapsApp": "Open in maps app",
+  "googleGuidanceEnd": "End",
+  "navigationPracticeNetworkLoss": "Network loss",
+  "navigationPracticeWeakGps": "Weak GPS",
+  "navigationPracticeDeviate": "Deviate",
+  "navigationPracticePreviewPracticeRoute": "Preview practice route",
+  "navigationPracticeRecordedTraceOptionalJson": "Recorded trace (optional JSON)",
+  "navigationPracticeLatitudeLongitude": "Latitude, longitude",
+  "navigationPracticeDestinationCoordinates": "Destination coordinates",
+  "navigationPracticeStartingCoordinates": "Starting coordinates",
+  "navigationPracticePracticeNavigation": "Practice navigation",
+  "navigationPracticePracticeDestination": "Practice destination",
+  "offlineRegionSectionRestorePrevious": "Restore previous",
+  "offlineRegionSectionUpdate": "Update",
+  "offlineRegionSectionYouReNotOnWi": "You’re not on Wi-Fi. This download uses mobile data.",
+  "offlineRegionSectionKeepsTheMapVisibleWithout": "Keeps the map visible without signal. Turn-by-turn routes still need a connection for now.",
+  "offlineRegionSectionNoOfflineMapIsAvailable": "No offline map is available for your area yet.",
+  "offlineRegionSectionOfflineMap": "Offline map",
+  "notificationsNoNotificationsYet": "No notifications yet",
+  "notificationsStayUpdatedOnYourDeliveries": "Stay updated on your deliveries, account and more.",
+  "notificationsNotifications": "Notifications",
+  "notificationsNotificationSettings": "Notification settings",
+  "notificationsMarkAllAsRead": "Mark all as read",
+  "notificationsPleaseTryAgain": "Please try again.",
+  "notificationsCouldNotUpdateNotifications": "Could not update notifications",
+  "sauriNotificationBannerDismissNotification": "Dismiss notification",
+  "sauriNotificationBannerDismiss": "Dismiss",
+  "sauriNotificationCardExpired": "Expired",
+  "sauriNotificationDetailsThisRequestHasExpired": "This request has expired.",
+  "sauriNotificationDetailsNotification": "Notification",
+  "sauriNotificationOverlayPickup": "Pickup",
+  "sauriNotificationOverlayEstEarnings": "Est. earnings",
+  "sauriNotificationOverlaySecondsLeft": "{seconds} seconds left",
+  "@sauriNotificationOverlaySecondsLeft": {
+    "placeholders": {
+      "seconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "sauriNotificationPermissionTurnOn": "Turn on",
+  "sauriNotificationPermissionNotificationsAreOffYouMay": "Notifications are off. You may miss delivery requests while the app is closed.",
+  "sauriNotificationPermissionYouCanChangeThisAny": "You can change this any time in Settings › Notifications.",
+  "sauriNotificationPermissionNotNow": "Not now",
+  "sauriNotificationPermissionTurnOnNotifications": "Turn on notifications",
+  "sauriNotificationPermissionDeliveryRequestsExpireQuicklyTurn": "Delivery requests expire quickly. Turn on notifications so you hear about them even when SauriMart Rider is in the background.",
+  "sauriNotificationPermissionNeverMissADelivery": "Never miss a delivery",
+  "launchGetStarted": "Get Started",
+  "launchAcceptDeliveryRequestsHitThe": "Accept delivery requests, hit the road, and get paid for every trip you complete with SauriMart.",
+  "launchRideWithUsEarnWith": "Ride with Us.\nEarn with Us.",
+  "launchSaurimart": "SauriMart",
+  "launchYourSavedSessionCouldNot": "Your saved session could not be accessed. Please try again.",
+  "launchUnableToRestoreYourSession": "Unable to restore your session",
+  "onboardingSetYourAvailability": "Set your availability",
+  "onboardingSkip": "Skip",
+  "payoutMethodAccountHolder": "Account holder",
+  "payoutMethodPayoutDetailsSubmitted": "Payout details submitted",
+  "payoutMethodNameRegisteredOnTheAccount": "Name registered on the account",
+  "payoutMethodAccountHolderName": "Account holder name",
+  "payoutMethodSelectWhereYouWantYour": "Select where you want your earnings sent.",
+  "payoutMethodChooseAPayoutMethod": "Choose a payout method",
+  "payoutMethodSelectAProvider": "Select a provider",
+  "payoutMethodEnterYourBankName": "Enter your bank name",
+  "payoutMethodActive": "Active",
+  "payoutMethodNoPayoutMethodSetUp": "No payout method set up yet",
+  "payoutMethodAccountDetailsAreUnavailableRefresh": "Account details are unavailable. Refresh your account to view them.",
+  "payoutMethodPayoutMethodConfigured": "Payout method configured",
+  "payoutMethodChooseHowYouDLike": "Choose how you’d like to receive your earnings.",
+  "policiesCouldNotLoadThisPolicy": "Could not load this policy version. Please try again.",
+  "policiesVersion2": "Version {version}",
+  "@policiesVersion2": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      }
+    }
+  },
+  "policiesVersion": "Version {version} · {state}",
+  "@policiesVersion": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      },
+      "state": {
+        "type": "Object"
+      }
+    }
+  },
+  "policiesNoPoliciesAreCurrentlyAvailable": "No policies are currently available.",
+  "policiesCouldNotLoadPoliciesCheck": "Could not load policies. Check your connection and try again.",
+  "policiesReviewYourCurrentPoliciesAnd": "Review your current policies and acceptance.",
+  "policiesTermsPolicies": "Terms & Policies",
+  "countryChangeWithdrawRequest": "Withdraw request",
+  "countryChangeSendRequest": "Send request",
+  "countryChangeWhyAreYouMoving": "Why are you moving?",
+  "countryChangeMoveTo": "Move to {toCountry}?",
+  "@countryChangeMoveTo": {
+    "placeholders": {
+      "toCountry": {
+        "type": "Object"
+      }
+    }
+  },
+  "personalInformationRetryCountries": "Retry countries",
+  "personalInformationEditInformation": "Edit information",
+  "personalInformationYourAccountDetails": "Your account details.",
+  "personalInformationPersonalInformation": "Personal Information",
+  "personalInformationPleaseTryAgain": "Please try again.",
+  "personalInformationCouldNotSaveChanges": "Could not save changes",
+  "personalInformationYourAccountDetailsHaveBeen": "Your account details have been updated.",
+  "personalInformationInformationUpdated": "Information updated",
+  "personalInformationAccountChangesCanBeSaved": "Account changes can be saved once your account is connected.",
+  "personalInformationCountryChangeRequestsAreNot": "Country-change requests are not available yet. Your current country has not changed.",
+  "personalInformationCountryChangeRequiresReview": "Country change requires review",
+  "personalInformationCouldNotWithdrawTheRequest": "Could not withdraw the request",
+  "personalInformationRequestNotSent": "Request not sent",
+  "personalInformationSupportWillReviewYourCountry": "Support will review your country change.",
+  "personalInformationRequestSent": "Request sent",
+  "personalInformationWithdrawYourCurrentCountryChange": "Withdraw your current country change request to make a new one.",
+  "personalInformationRequestAlreadyWaiting": "Request already waiting",
+  "profileViewDetails": "View Details",
+  "profileSignOutOfYourAccount": "Sign out of your account",
+  "profileLogOut": "Log Out",
+  "profileAccount": "Account",
+  "profileInviteAFellowRiderAnd": "Invite a fellow rider and earn bonuses on their deliveries.",
+  "profileReferAFriendEarnRewards": "Refer a Friend, Earn Rewards",
+  "profileHello": "Hello, {name}",
+  "@profileHello": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "profileUpdate": "Update",
+  "profileCouldNotOpenTheUpdate": "Could not open the update link. Please try again.",
+  "profileUpdateSaurimartRiderToGet": "Update SauriMart Rider to get the latest improvements.",
+  "profileANewVersionIsAvailable": "A new version is available",
+  "profileAddAndManageYourDelivery": "Add and manage your delivery vehicle.",
+  "profileVehicleDetails": "Vehicle details",
+  "profileVerifyYourPersonalDetailsAnd": "Verify your personal details and ID.",
+  "profileIdentityVerification": "Identity Verification",
+  "profileManageYourVerificationAndVehicle": "Manage your verification and vehicle information.",
+  "profileProfileDetails": "Profile details",
+  "profileThisFeatureWillBeAvailable": "This feature will be available when connected to your account.",
+  "referralsShareYourCodeToGet": "Share your code to get started.",
+  "referralsNoReferralsYet": "No referrals yet",
+  "referralsYourReferrals": "Your Referrals",
+  "referralsHowItWorks": "How it Works",
+  "referralsTotalEarned": "Total Earned",
+  "referralsSuccessfulReferrals": "Successful Referrals",
+  "referralsShare": "Share",
+  "referralsCopyCode2": "Copy Code",
+  "referralsYourReferralCode": "Your Referral Code",
+  "referralsInviteFriendsToJoinSaurimart": "Invite friends to join SauriMart.",
+  "referralsInviteAFriendEarnRewards": "Invite a Friend,\nEarn Rewards",
+  "referralsInviteFriendsAndEarnRewards": "Invite friends and earn rewards.",
+  "referralsReferAFriend": "Refer a Friend",
+  "referralsCopyCode": "Copy code",
+  "referralsJoinMeAsASaurimart": "Join me as a SauriMart rider! Use my referral code: {value}",
+  "@referralsJoinMeAsASaurimart": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "referralsShareYourReferralCode": "Share your referral code",
+  "referralsReferralCodeCopied": "Referral code copied.",
+  "referralsCopied": "Copied",
+  "reviewsCustomer": "Customer",
+  "reviewsOutOf5Stars": "{rating} out of 5 stars",
+  "@reviewsOutOf5Stars": {
+    "placeholders": {
+      "rating": {
+        "type": "Object"
+      }
+    }
+  },
+  "reviewsNoReviewsYet": "No reviews yet.",
+  "reviewsReviewDetails": "Review Details",
+  "reviewsLatest": "Latest {reviews}",
+  "@reviewsLatest": {
+    "placeholders": {
+      "reviews": {
+        "type": "Object"
+      }
+    }
+  },
+  "reviewsRatingBreakdown": "Rating breakdown",
+  "reviewsRatingsFromCustomersOnYour": "Ratings from customers on your deliveries.",
+  "reviewsReviews": "Reviews",
+  "safetySendAgain": "Send again",
+  "safetySendsYourLocationToThe": "Sends your location to the SauriMart safety team. It does not call the police; use the call button below for that.",
+  "safetyHoldToSendSos": "Hold to send SOS",
+  "safetyWhatIsHappening": "What is happening?",
+  "safetyForALostOrderPayment": "For a lost order, payment or account problem, use Help Center instead; it does not alert the safety team.",
+  "safetySave": "Save",
+  "safetyPhoneNumber": "Phone number",
+  "safetyName": "Name",
+  "safetySomeoneWhoCanReceiveYour": "Someone who can receive your trip location by text. Saved on this phone only.",
+  "safetyTrustedContact": "Trusted contact",
+  "safetyTurnOnLocationToShare": "Turn on location to share your trip.",
+  "safetySosNotSent": "SOS not sent",
+  "safetyLocationUnavailable": "Location unavailable",
+  "licensesCouldNotLoadLicences": "Could not load licences.",
+  "licensesMapDataOpenstreetmapContributors": "Map data © OpenStreetMap contributors",
+  "licensesSoftwareAndDataUsedBy": "Software and data used by SauriMart Rider.",
+  "licensesOpenSourceLicences": "Open-source licences",
+  "navigationSettingsYourChoiceAppliesWhenYou": "Your choice applies when you navigate to a pickup or drop-off.",
+  "navigationSettingsGoodToKnow": "Good to know",
+  "navigationSettingsPracticeSaurimartNavigation": "Practice SauriMart Navigation",
+  "navigationSettingsChooseTheNavigationAppYou": "Choose the navigation app you want to use for your deliveries.",
+  "navigationSettingsNavigationApp": "Navigation App",
+  "securityKeepYourAccountSecure": "Keep your account secure",
+  "securityChangingYourPasswordSignsYou": "Changing your password signs you out on all devices.",
+  "securityAtLeast8Characters": "✓  At least 8 characters",
+  "securityPasswordRequirements": "Password requirements",
+  "securityAfterYouEnterYourPassword": "After you enter your password, a verification code is required to sign in. Sign-in verification cannot be changed in the app currently.",
+  "securitySignInVerification": "Sign-in verification",
+  "securityTwoFactorAuthentication": "Two-factor authentication",
+  "securityUpdateYourAccountPassword": "Update your account password.",
+  "securityChangePassword": "Change password",
+  "securityForYourSecurityPleaseSign": "For your security, please sign in again with your new password.",
+  "securityPasswordChanged": "Password changed",
+  "settingsTextsWhenAPayoutFails": "Texts when a payout fails or your verification needs action",
+  "settingsSmsAlerts": "SMS Alerts",
+  "settingsVerificationAndPayoutUpdatesTo": "Verification and payout updates to your verified email",
+  "settingsEmailNotifications": "Email Notifications",
+  "settingsAlertsAboutYourEarningsAnd": "Alerts about your earnings and payouts",
+  "settingsEarningsPayouts": "Earnings & Payouts",
+  "settingsUpdatesOnPickupDeliveryAnd": "Updates on pickup, delivery and completion",
+  "settingsDeliveryUpdates": "Delivery Updates",
+  "settingsGetNotifiedAboutNewDelivery": "Get notified about new delivery requests",
+  "settingsDeliveryRequests": "Delivery Requests",
+  "settingsGetImportantUpdatesAboutDeliveries": "Get important updates about deliveries, earnings and your account.",
+  "settingsStayInTheLoop": "Stay in the loop",
+  "settingsPermanentlyCloseYourRiderAccount": "Permanently close your rider account",
+  "settingsDeleteAccount": "Delete Account",
+  "settingsSoftwareAndDataSaurimartRider": "Software and data SauriMart Rider uses",
+  "settingsOpenSourceLicences": "Open-source licences",
+  "settingsAppVersion": "App Version",
+  "settingsTermsPrivacyAndDataUse": "Terms, privacy and data use",
+  "settingsTermsPolicies": "Terms & Policies",
+  "settingsGetHelpFaqsAndSupport": "Get help, FAQs and support",
+  "settingsHelpCenter": "Help Center",
+  "settingsManageNavigationAndPracticeMode": "Manage navigation and practice mode",
+  "settingsNavigation": "Navigation",
+  "settingsPasswordAndAccountSecurity": "Password and account security",
+  "settingsSecurityAccount": "Security & Account",
+  "settingsChooseWhatUpdatesYouReceive": "Choose what updates you receive",
+  "settingsNotifications": "Notifications",
+  "settingsThisFeatureWillBeAvailable": "This feature will be available when your account is connected.",
+  "twoFactorPassword": "Password",
+  "twoFactorConfirmItSYou": "Confirm it’s you.",
+  "twoFactorDone": "Done",
+  "twoFactorIVeSavedMyRecovery": "I’ve saved my recovery codes",
+  "twoFactorCopyAllCodes": "Copy all codes",
+  "twoFactorRecoveryCodesCopied": "Recovery codes copied.",
+  "twoFactorRecoveryCodes": "Recovery codes",
+  "twoFactorCodeFromYourApp": "Code from your app",
+  "twoFactor2EnterThe6Digit": "2. Enter the 6-digit code",
+  "twoFactorSetupKeyCopied": "Setup key copied.",
+  "twoFactorCopySetupKey": "Copy setup key",
+  "twoFactorCanTScanEnterThis": "Can’t scan? Enter this setup key instead:",
+  "twoFactorAuthenticatorQrCode": "Authenticator QR code",
+  "twoFactorInYourAuthenticatorAppAdd": "In your authenticator app, add an account and scan the code.",
+  "twoFactor1ScanThisQrCode": "1. Scan this QR code",
+  "twoFactorSetUpAuthenticator": "Set up authenticator",
+  "twoFactorTurnOffTwoStepVerification": "Turn off two-step verification",
+  "twoFactorCreateNewRecoveryCodes": "Create new recovery codes",
+  "twoFactorSetUpAuthenticatorApp": "Set up authenticator app",
+  "twoFactorUseAnAuthenticatorAppAs": "Use an authenticator app as a second step when you sign in.",
+  "twoFactorTwoStepVerification": "Two-step verification",
+  "twoFactorCouldnTConfirmItS": "Couldn’t confirm it’s you",
+  "twoFactorSignInUsesEmailedCodes": "Sign-in uses emailed codes again.",
+  "twoFactorTwoStepVerificationIsOff": "Two-step verification is off",
+  "helpCenterOrEmailUsAt": "Or email us at ",
+  "helpCenterChatWithSupport": "Chat with Support",
+  "helpCenterGetInTouchWithOur": "Get in touch with our support team.",
+  "helpCenterStillNeedHelp": "Still need help?",
+  "helpCenterNoMatchingQuestionsTryAnother": "No matching questions. Try another search or topic.",
+  "helpCenterClearTopic": "Clear topic",
+  "helpCenterFrequentlyAskedQuestions": "Frequently asked questions",
+  "helpCenterBrowseByTopic": "Browse by topic",
+  "helpCenterSearchForAQuestion": "Search for a question",
+  "helpCenterFindAnswersToCommonQuestions": "Find answers to common questions or get support.",
+  "helpCenterHowCanWeHelpYou": "How can we help you?",
+  "helpCenterFindAnswersAndGetSupport": "Find answers and get support.",
+  "helpCenterHelpCenter": "Help Center",
+  "helpCenterCouldNotOpenAnEmail": "Could not open an email app. Email {supportEmail}.",
+  "@helpCenterCouldNotOpenAnEmail": {
+    "placeholders": {
+      "supportEmail": {
+        "type": "Object"
+      }
+    }
+  },
+  "helpCenterEmailAppUnavailable": "Email app unavailable",
+  "helpCenterDispatchChatWillBeAvailable": "Dispatch chat will be available when support is connected.",
+  "supportChatTypeAMessage": "Type a message...",
+  "supportChatNotSentTapToRetry": "Not sent · Tap to retry",
+  "supportChatSendAMessageToStart": "Send a message to start the conversation.",
+  "supportChatSaurimartSupport": "SauriMart Support",
+  "supportChatStartAConversationWhenYou": "Start a conversation when you need help.",
+  "supportChatNoSupportChatsYet": "No support chats yet",
+  "supportChatYourConversationsWithSaurimartSupport": "Your conversations with SauriMart Support.",
+  "supportChatSupportChats": "Support Chats",
+  "supportChatMaybeLater": "Maybe later",
+  "supportChatStartChat": "Start Chat",
+  "supportChatGetQuickAndReliableHelp": "Get quick and reliable help from the SauriMart team, right in the app.",
+  "supportChatChatWithSupport": "Chat with Support",
+  "supportChatMessageNotSent": "Message not sent",
+  "supportTicketsWriteAMessage": "Write a message",
+  "supportTicketsMessagingIsAvailableOnceSupport": "Messaging is available once support is connected.",
+  "supportTicketsStatusHistory": "Status History",
+  "supportTicketsNoMessagesYet": "No messages yet.",
+  "supportTicketsConversation": "Conversation",
+  "supportTicketsAttachment": "Attachment",
+  "supportTicketsTicketDetails": "Ticket Details",
+  "supportTicketsReturnToTicket": "Return to Ticket",
+  "supportTicketsCouldnTSubmitTicket": "Couldn’t submit ticket",
+  "supportTicketsBackToTickets": "Back to Tickets",
+  "supportTicketsViewTicketDetails": "View Ticket Details",
+  "supportTicketsYourTicketWillBeSaved": "Your ticket will be saved for this session. Submission is not connected yet.",
+  "supportTicketsRemoveAttachment": "Remove attachment",
+  "supportTicketsJpgPngOrPdfUp": "JPG, PNG or PDF, up to 5 MB",
+  "supportTicketsAttachmentOptional": "Attachment (Optional)",
+  "supportTicketsPleaseProvideAsMuchDetail": "Please provide as much detail as possible so we can assist you quickly.",
+  "supportTicketsMessageDetails": "Message (Details) *",
+  "supportTicketsSelectACategory": "Select a category",
+  "supportTicketsCategory2": "Category",
+  "supportTicketsCategory": "Category *",
+  "supportTicketsEGPayoutNotReceived": "e.g. Payout not received",
+  "supportTicketsTicketSubject": "Ticket Subject *",
+  "supportTicketsLogAnIssueAskA": "Log an issue, ask a question or report a problem.",
+  "supportTicketsNeedAssistance": "Need assistance?",
+  "supportTicketsTellUsWhatSGoing": "Tell us what’s going on and we’ll help you out.",
+  "supportTicketsCreateNewTicket": "Create New Ticket",
+  "supportTicketsNeedAHandCreateA": "Need a hand? Create a ticket to get started.",
+  "supportTicketsSearchTickets": "Search tickets...",
+  "supportTicketsNewTicket": "New Ticket",
+  "supportTicketsCreateASupportTicketAnd": "Create a support ticket and our team will get back to you as soon as possible.",
+  "supportTicketsNeedHelp": "Need help?",
+  "supportTicketsYouHavenTRaisedAny": "You haven’t raised any support requests.\nNeed help with your account, earnings or deliveries?",
+  "supportTicketsNoSupportTicketsYet": "No support tickets yet",
+  "vehicleToDeliverWithADifferent": "To deliver with a different vehicle, update it here. Your account keeps one vehicle.",
+  "vehicleUpdateVehicle": "Update Vehicle",
+  "vehicleReviewStatus": "Review Status",
+  "vehicleRegistrationNumber": "Registration Number",
+  "vehicleEdit": "Edit",
+  "vehicleDocumentStatus": "Document Status",
+  "vehicleAddAnotherVehicle": "Add Another Vehicle",
+  "vehicleOpenAppSettings": "Open app settings",
+  "vehicleCaptureClearPhotosOfThe": "Capture clear photos of the required documents.",
+  "vehicleVehicleDocuments": "Vehicle Documents *",
+  "vehicleEGGh12316": "e.g. GH-123-16",
+  "vehicleEGHondaCg125": "e.g. Honda CG 125",
+  "vehicleCar": "Car",
+  "vehicleBicycle": "Bicycle",
+  "vehicleBike": "Bike",
+  "vehicleSelectVehicleType": "Select vehicle type",
+  "vehicleVehicleType": "Vehicle Type",
+  "vehicleThisRemovesTheVehicleAnd": "This removes the vehicle and its documents from this session.",
+  "vehicleRemoveVehicle": "Remove vehicle?",
+  "vehicleWeCouldnTSubmitYour": "We couldn’t submit your vehicle. Check your connection and try again.",
+  "feedbackDismissMessage": "Dismiss message",
+  "feedbackThisPartOfTheApp": "This part of the app couldn’t be displayed. Please try again.",
+  "dropdownNoMatchingOptions": "No matching options.",
+  "dropdownSearchOptions": "Search options",
+  "sauriErrorStateSignOut": "Sign out",
+  "sauriMapMapAvailableOnAndroidAnd": "Map available on Android and iOS"
+}

@@ -69,6 +69,7 @@ class _PrefsSession extends RiderSession {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    Map<String, String>? headers,
   }) async {
     expect(method, 'PATCH');
     expect(path, '/rider/notifications/preferences');

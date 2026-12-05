@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 
 import '../auth/rider_registration.dart';
 import '../auth/rider_sign_in.dart';
+import '../../l10n/l10n.dart';
 
 const orange = riderAccent;
 const ink = Color(0xFF172534);
@@ -29,10 +30,16 @@ class RiderLaunch extends StatefulWidget {
 
 class _RiderLaunchState extends State<RiderLaunch> {
   late final Timer _splashTimer;
+
+  /// Lets launch continue if warming the brand images takes too long;
+  /// cancelled on dispose so no timer outlives the screen.
+  Timer? _preloadFallback;
   bool _showWelcome = false;
   bool _signedIn = false;
   bool _restored = false;
   bool _restoreFailed = false;
+  bool _assetsReady = false;
+  bool _preloadStarted = false;
   late final RiderSession _session = widget.session ?? RiderSession.instance;
   ({String country, int page})? _onboarding;
 
@@ -43,6 +50,56 @@ class _RiderLaunchState extends State<RiderLaunch> {
     _splashTimer = Timer(const Duration(milliseconds: 1600), () {
       if (mounted) setState(() => _showWelcome = true);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_preloadStarted) {
+      _preloadStarted = true;
+      _preloadFallback = Timer(const Duration(seconds: 8), () {
+        if (mounted && !_assetsReady) setState(() => _assetsReady = true);
+      });
+      unawaited(_preloadBrandImages().whenComplete(() => _preloadFallback?.cancel()));
+    }
+  }
+
+  Future<void> _preloadBrandImages() async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(
+        DefaultAssetBundle.of(context),
+      );
+      final assets = manifest
+          .listAssets()
+          .where(
+            (asset) =>
+                asset.startsWith('assets/brand/') &&
+                RegExp(
+                  r'\.(png|jpe?g|webp)$',
+                  caseSensitive: false,
+                ).hasMatch(asset),
+          )
+          .toList();
+      // Limit concurrent decodes so launch does not spike memory or CPU.
+      for (var index = 0; index < assets.length && mounted; index += 3) {
+        await Future.wait(
+          assets
+              .skip(index)
+              .take(3)
+              .map(
+                (asset) => precacheImage(
+                  AssetImage(asset),
+                  context,
+                  onError: (_, _) {},
+                ),
+              ),
+        );
+      }
+    } catch (_) {
+      // A missing or corrupt illustration must not prevent sign-in.
+    } finally {
+      if (mounted) setState(() => _assetsReady = true);
+    }
   }
 
   Future<void> _restoreSession() async {
@@ -77,18 +134,19 @@ class _RiderLaunchState extends State<RiderLaunch> {
   @override
   void dispose() {
     _splashTimer.cancel();
+    _preloadFallback?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_showWelcome && _restored) {
+    if (_showWelcome && _restored && _assetsReady) {
       if (_restoreFailed) {
         return SauriErrorState(
-          heading: 'Unable to restore your session',
+          heading: context.l10n.launchUnableToRestoreYourSession,
           description:
-              'Your saved session could not be accessed. Please try again.',
-          actionLabel: 'Retry',
+              context.l10n.launchYourSavedSessionCouldNot,
+          actionLabel: context.l10n.commonRetry,
           onAction: _restoreSession,
         );
       }
@@ -115,7 +173,7 @@ class _RiderLaunchState extends State<RiderLaunch> {
                 width: (constraints.maxWidth * .56)
                     .clamp(120.0, 258.0)
                     .toDouble(),
-                semanticLabel: 'SauriMart Rider',
+                semanticLabel: context.l10n.appTitle,
               ),
             ),
           ),
@@ -218,7 +276,7 @@ class _WelcomeBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'SauriMart',
+      label: context.l10n.launchSaurimart,
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -259,8 +317,8 @@ class _WelcomeContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Ride with Us.\nEarn with Us.',
+        Text(
+          context.l10n.launchRideWithUsEarnWith,
           style: TextStyle(
             color: Colors.white,
             fontSize: 28,
@@ -270,8 +328,8 @@ class _WelcomeContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Accept delivery requests, hit the road, and get paid for every trip you complete with SauriMart.',
+        Text(
+          context.l10n.launchAcceptDeliveryRequestsHitThe,
           style: TextStyle(
             color: Color(0xFFE4E0DC),
             fontSize: 15,
@@ -307,7 +365,7 @@ class _WelcomeContent extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          child: const Text('Get Started'),
+          child: Text(context.l10n.launchGetStarted),
         ),
         Center(
           child: TextButton(

@@ -6,11 +6,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/widgets/rider_dropdown.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../../shared/widgets/rider_country_flag.dart';
 import '../../services/rider_services.dart';
+import '../policies/rider_policies.dart';
+import '../policies/rider_policy_gateway.dart';
 import 'rider_auth_code.dart';
 
 import 'package:flutter/services.dart';
+
+import 'rider_social_sign_in.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -212,17 +218,17 @@ class _RiderRegistrationState extends State<RiderRegistration> {
 
   Widget _countryCodeDropdown() => RiderDropdown<String>(
     value: _country,
-    label: 'Country',
-    options: const [
+    label: context.l10n.commonCountry,
+    options: [
       RiderDropdownOption(
         value: 'GH',
-        label: 'Ghana (+233)',
+        label: context.l10n.registrationGhana233,
         selectedLabel: '+233',
         leading: RiderCountryFlag(country: 'GH'),
       ),
       RiderDropdownOption(
         value: 'NG',
-        label: 'Nigeria (+234)',
+        label: context.l10n.registrationNigeria234,
         selectedLabel: '+234',
         leading: RiderCountryFlag(country: 'NG'),
       ),
@@ -247,40 +253,31 @@ class _RiderRegistrationState extends State<RiderRegistration> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 15, 24, 36),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
                 child: AutofillGroup(
                   // Cancel avoids offering to save credentials for this preview.
                   onDisposeAction: AutofillContextAction.cancel,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: IconButton(
-                          tooltip: 'Back',
-                          onPressed: () => Navigator.maybePop(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFF2F3F4),
-                            foregroundColor: _navy,
-                            minimumSize: const Size.square(40),
-                            padding: EdgeInsets.zero,
-                          ),
-                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                        ),
+                      RiderHeaderControls(
+                        horizontalInset: 24,
+                        onBack: () => Navigator.maybePop(context),
                       ),
                       const SizedBox(height: 26),
-                      const Text(
-                        "Let's get Started",
+                      Text(
+                        context.l10n.registrationLetSGetStarted,
                         style: TextStyle(
                           fontSize: 26,
                           height: 1.18,
                           color: _navy,
-                          fontWeight: FontWeight.w500,
+                          fontFamily: 'Boing',
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 11),
-                      const Text(
-                        'Please input your information',
+                      Text(
+                        context.l10n.registrationPleaseInputYourInformation,
                         style: TextStyle(
                           fontSize: 15,
                           color: Color(0xFF626262),
@@ -356,7 +353,7 @@ class _RiderRegistrationState extends State<RiderRegistration> {
                             child: Checkbox(
                               value: _accepted,
                               semanticLabel:
-                                  'Agree to the terms and conditions',
+                                  context.l10n.registrationAgreeToTheTermsAnd,
                               onChanged: (value) =>
                                   setState(() => _accepted = value ?? false),
                               activeColor: _navy,
@@ -379,12 +376,20 @@ class _RiderRegistrationState extends State<RiderRegistration> {
                                     alignment: PlaceholderAlignment.baseline,
                                     baseline: TextBaseline.alphabetic,
                                     child: GestureDetector(
-                                      onTap: () => _showNotice(
-                                        'Terms & Conditions',
-                                        'Official SauriMart rider terms are unavailable in this preview.',
-                                      ),
-                                      child: const Text(
-                                        'Terms & Conditions',
+                                      onTap: () =>
+                                          Navigator.of(context).push<void>(
+                                            MaterialPageRoute(
+                                              builder: (_) => RiderPolicies(
+                                                gateway: ServerPolicyGateway(
+                                                  RiderSession.instance,
+                                                ),
+                                                country: _country,
+                                                authenticated: false,
+                                              ),
+                                            ),
+                                          ),
+                                      child: Text(
+                                        context.l10n.registrationTermsConditions,
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: _orange,
@@ -435,8 +440,10 @@ class _RiderRegistrationState extends State<RiderRegistration> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        child: const Text('Continue'),
+                        child: Text(context.l10n.commonContinue),
                       ),
+                      const SizedBox(height: 20),
+                      const RiderSocialButtons(),
                     ],
                   ),
                 ),

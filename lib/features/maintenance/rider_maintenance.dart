@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/widgets/shell_background.dart';
+import '../../l10n/l10n.dart';
 
 class RiderMaintenance extends StatelessWidget {
   const RiderMaintenance({
@@ -37,7 +38,7 @@ class RiderMaintenance extends StatelessWidget {
                     'assets/brand/splash-logo.png',
                     height: 78,
                     fit: BoxFit.contain,
-                    semanticLabel: 'SauriMart Rider',
+                    semanticLabel: context.l10n.appTitle,
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -48,8 +49,8 @@ class RiderMaintenance extends StatelessWidget {
                   excludeFromSemantics: true,
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Scheduled maintenance',
+                Text(
+                  context.l10n.maintenanceScheduledMaintenance,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Boing',
@@ -89,8 +90,8 @@ class RiderMaintenance extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
-                              'Times may change. We’ll keep you updated.',
+                            Text(
+                              context.l10n.maintenanceTimesMayChangeWeLl,
                               style: TextStyle(color: Color(0xFF46566D)),
                             ),
                           ],
@@ -101,8 +102,8 @@ class RiderMaintenance extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 if (onViewDelivery != null) ...[
-                  const Text(
-                    'On an active delivery? You can still view your delivery and contact support when service is available.',
+                  Text(
+                    context.l10n.maintenanceOnAnActiveDeliveryYou,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: riderInk),
                   ),
@@ -111,7 +112,7 @@ class RiderMaintenance extends StatelessWidget {
                     height: 54,
                     child: FilledButton(
                       onPressed: onViewDelivery,
-                      child: const Text('View active delivery'),
+                      child: Text(context.l10n.maintenanceViewActiveDelivery),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -121,14 +122,14 @@ class RiderMaintenance extends StatelessWidget {
                     height: 54,
                     child: OutlinedButton(
                       onPressed: onContactSupport,
-                      child: const Text('Contact support'),
+                      child: Text(context.l10n.commonContactSupport),
                     ),
                   ),
                 if (onRetry != null) ...[
                   const SizedBox(height: 10),
                   TextButton(
                     onPressed: onRetry,
-                    child: const Text('Check again'),
+                    child: Text(context.l10n.maintenanceCheckAgain),
                   ),
                 ],
               ],

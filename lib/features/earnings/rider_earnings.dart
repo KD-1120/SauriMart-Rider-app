@@ -7,6 +7,7 @@ import '../../shared/rider_money.dart';
 import '../../shared/rider_feedback.dart';
 
 import 'rider_delivery_log.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -63,7 +64,11 @@ class RiderEarnings extends StatelessWidget {
     this.hasPayoutMethod,
     this.logEntries,
     this.onWeeklySummary,
+    this.insights,
   });
+
+  /// Streak, busy hours and goals; shown under the chart when given.
+  final Widget? insights;
   final EarningsData data;
   final bool? hasPayoutMethod;
   final VoidCallback? onSetupPayout, onWithdraw, onViewDeliveries;
@@ -74,7 +79,7 @@ class RiderEarnings extends StatelessWidget {
 
   void _unavailable(BuildContext context, String action) => showRiderNotice(
     context,
-    message: '$action will be available when your account is connected.',
+    message: context.l10n.earningsWillBeAvailableWhenYour(action),
   );
 
   void _details(BuildContext context) => Navigator.of(context).push<void>(
@@ -96,8 +101,8 @@ class RiderEarnings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Earnings',
+        Text(
+          context.l10n.earningsEarnings,
           style: TextStyle(
             color: _navy,
             fontSize: 30,
@@ -106,8 +111,8 @@ class RiderEarnings extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        const Text(
-          'Track your balance and delivery earnings.',
+        Text(
+          context.l10n.earningsTrackYourBalanceAndDelivery,
           style: TextStyle(color: _navy, fontSize: 15),
         ),
         const SizedBox(height: 22),
@@ -140,8 +145,8 @@ class RiderEarnings extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
-                              'Current Balance',
+                            Text(
+                              context.l10n.earningsCurrentBalance,
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
@@ -165,8 +170,8 @@ class RiderEarnings extends StatelessWidget {
                     ],
                   );
                   final button = payoutConfigured
-                      ? const Text(
-                          'Automatic payout',
+                      ? Text(
+                          context.l10n.earningsAutomaticPayout,
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white, fontSize: 13),
                         )
@@ -183,8 +188,8 @@ class RiderEarnings extends StatelessWidget {
                             ),
                           ),
                           icon: const Icon(Icons.add_card_rounded, size: 18),
-                          label: const Text(
-                            'Set up payout method',
+                          label: Text(
+                            context.l10n.earningsSetUpPayoutMethod,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,
@@ -232,7 +237,7 @@ class RiderEarnings extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  'Minimum withdrawal: ${_money(data.minimumWithdrawalPesewas, data.currency)}.',
+                  context.l10n.earningsMinimumWithdrawal(_money(data.minimumWithdrawalPesewas, data.currency)),
                   style: const TextStyle(color: _navy, fontSize: 14),
                 ),
               ),
@@ -243,9 +248,9 @@ class RiderEarnings extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Last 7 Days',
+                context.l10n.earningsLast7Days,
                 style: TextStyle(
                   color: _navy,
                   fontSize: 22,
@@ -266,8 +271,8 @@ class RiderEarnings extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Text(
-                  'Total Earnings',
+                Text(
+                  context.l10n.earningsTotalEarnings,
                   style: TextStyle(color: _muted, fontSize: 13),
                 ),
               ],
@@ -281,15 +286,15 @@ class RiderEarnings extends StatelessWidget {
               onPressed: onWeeklySummary,
               style: TextButton.styleFrom(foregroundColor: riderAccentText),
               icon: const Icon(Icons.insights_outlined, size: 18),
-              label: const Text('Weekly summary'),
+              label: Text(context.l10n.commonWeeklySummary),
             ),
           ),
         const SizedBox(height: 18),
         if (data.daily.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 35),
             child: Center(
-              child: Text('No earnings yet.', style: TextStyle(color: _muted)),
+              child: Text(context.l10n.earningsNoEarningsYet, style: TextStyle(color: _muted)),
             ),
           )
         else
@@ -347,6 +352,7 @@ class RiderEarnings extends StatelessWidget {
               ],
             ),
           ),
+        if (insights != null) ...[const SizedBox(height: 22), insights!],
         const SizedBox(height: 22),
         Material(
           color: Colors.white,
@@ -367,8 +373,8 @@ class RiderEarnings extends StatelessWidget {
               ),
               child: const Icon(Icons.delivery_dining_rounded, color: _orange),
             ),
-            title: const Text(
-              'Deliveries (last 7 days)',
+            title: Text(
+              context.l10n.earningsDeliveriesLast7Days,
               style: TextStyle(color: _navy, fontSize: 14),
             ),
             trailing: Row(
@@ -418,9 +424,9 @@ class RiderEarnings extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'See Details',
+                  context.l10n.earningsSeeDetails,
                   style: TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
                 ),
               ),

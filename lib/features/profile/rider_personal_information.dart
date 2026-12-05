@@ -7,6 +7,8 @@ import '../../shared/widgets/rider_country_flag.dart';
 import '../../shared/widgets/rider_dropdown.dart';
 import '../../services/rider_country_catalog.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import 'country_change.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -30,8 +32,12 @@ class RiderPersonalInformation extends StatefulWidget {
     required this.information,
     this.onSave,
     this.loadCountries,
+    this.countryChange,
   });
   final PersonalInformation information;
+
+  /// Sends country changes for review; without it they are refused.
+  final CountryChangeGateway? countryChange;
   final Future<void> Function(PersonalInformation)? onSave;
   final Future<List<RiderCountry>> Function()? loadCountries;
 
@@ -48,6 +54,7 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
   late PersonalInformation _information;
   List<RiderCountry> _countries = [];
   bool _loadingCountries = false, _countryLoadFailed = false;
+  CountryChangeRequest? _countryRequest;
   static const _labels = [
     'First Name',
     'Last Name',
@@ -74,6 +81,63 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
         TextEditingController(text: value),
     ];
     if (widget.loadCountries != null) _loadCountries();
+    widget.countryChange?.current().then((r) {
+      if (mounted) setState(() => _countryRequest = r);
+    }, onError: (_) {});
+  }
+
+  /// The country field changed: ask why, send it for review, and put the
+  /// field back, since the country only changes once approved.
+  Future<void> _requestCountryChange(String toCountry) async {
+    final gateway = widget.countryChange!;
+    setState(() => _controllers[5].text = _information.country);
+    if (_countryRequest?.pending ?? false) {
+      showRiderNotice(
+        context,
+        type: RiderNoticeType.warning,
+        title: context.l10n.personalInformationRequestAlreadyWaiting,
+        message: context.l10n.personalInformationWithdrawYourCurrentCountryChange,
+      );
+      return;
+    }
+    final reason = await askCountryChangeReason(context, toCountry);
+    if (reason == null || !mounted) return;
+    try {
+      final request = await gateway.request(toCountry, reason);
+      if (!mounted) return;
+      setState(() => _countryRequest = request);
+      showRiderNotice(
+        context,
+        type: RiderNoticeType.success,
+        title: context.l10n.personalInformationRequestSent,
+        message: context.l10n.personalInformationSupportWillReviewYourCountry,
+      );
+    } catch (error) {
+      if (mounted) {
+        showRiderNotice(
+          context,
+          type: RiderNoticeType.error,
+          title: context.l10n.personalInformationRequestNotSent,
+          message: countryChangeError(error),
+        );
+      }
+    }
+  }
+
+  Future<void> _cancelCountryChange() async {
+    try {
+      await widget.countryChange!.cancel();
+      if (mounted) setState(() => _countryRequest = null);
+    } catch (error) {
+      if (mounted) {
+        showRiderNotice(
+          context,
+          type: RiderNoticeType.error,
+          title: context.l10n.personalInformationCouldNotWithdrawTheRequest,
+          message: riderErrorMessage(error),
+        );
+      }
+    }
   }
 
   Future<void> _loadCountries() async {
@@ -123,13 +187,18 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    if (_controllers[5].text.trim().toUpperCase() !=
-        _information.country.trim().toUpperCase()) {
+    final requestedCountry = _controllers[5].text.trim().toUpperCase();
+    if (requestedCountry != _information.country.trim().toUpperCase()) {
+      if (widget.countryChange != null &&
+          countryChangeMarkets.containsKey(requestedCountry)) {
+        await _requestCountryChange(requestedCountry);
+        return;
+      }
       showRiderNotice(
         context,
         type: RiderNoticeType.warning,
-        title: 'Country change requires review',
-        message: 'Country-change requests are not available yet. Your current country has not changed.',
+        title: context.l10n.personalInformationCountryChangeRequiresReview,
+        message: context.l10n.personalInformationCountryChangeRequestsAreNot,
       );
       return;
     }
@@ -137,7 +206,7 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
     if (onSave == null) {
       showRiderNotice(
         context,
-        message: 'Account changes can be saved once your account is connected.',
+        message: context.l10n.personalInformationAccountChangesCanBeSaved,
       );
       return;
     }
@@ -161,16 +230,16 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
       showRiderNotice(
         context,
         type: RiderNoticeType.success,
-        title: 'Information updated',
-        message: 'Your account details have been updated.',
+        title: context.l10n.personalInformationInformationUpdated,
+        message: context.l10n.personalInformationYourAccountDetailsHaveBeen,
       );
     } catch (_) {
       if (mounted) {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Could not save changes',
-          message: 'Please try again.',
+          title: context.l10n.personalInformationCouldNotSaveChanges,
+          message: context.l10n.personalInformationPleaseTryAgain,
         );
       }
     } finally {
@@ -211,8 +280,8 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                       const SizedBox(height: 8),
                       Semantics(
                         header: true,
-                        child: const Text(
-                          'Personal Information',
+                        child: Text(
+                          context.l10n.personalInformationPersonalInformation,
                           style: TextStyle(
                             color: _navy,
                             fontSize: 29,
@@ -223,11 +292,16 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
-                        'Your account details.',
+                      Text(
+                        context.l10n.personalInformationYourAccountDetails,
                         style: TextStyle(color: _muted, fontSize: 16),
                       ),
                       const SizedBox(height: 20),
+                      if (_countryRequest != null)
+                        CountryChangeStatusCard(
+                          request: _countryRequest!,
+                          onCancel: _cancelCountryChange,
+                        ),
                       Center(
                         child: Stack(
                           clipBehavior: Clip.none,
@@ -249,7 +323,7 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                               right: -4,
                               bottom: -2,
                               child: IconButton.filled(
-                                tooltip: 'Edit information',
+                                tooltip: context.l10n.personalInformationEditInformation,
                                 onPressed: () =>
                                     setState(() => _editing = true),
                                 style: IconButton.styleFrom(
@@ -296,7 +370,7 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                                           children: [
                                             RiderDropdown<String>(
                                               value: _currentCountry?.code,
-                                              label: 'Country',
+                                              label: context.l10n.commonCountry,
                                               hint: _loadingCountries
                                                   ? 'Loading countries…'
                                                   : _countryLoadFailed
@@ -334,8 +408,8 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                                                 widget.loadCountries != null)
                                               TextButton(
                                                 onPressed: _loadCountries,
-                                                child: const Text(
-                                                  'Retry countries',
+                                                child: Text(
+                                                  context.l10n.personalInformationRetryCountries,
                                                 ),
                                               ),
                                           ],
@@ -497,7 +571,7 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                       if (_editing)
                         TextButton(
                           onPressed: _saving ? null : _cancel,
-                          child: const Text('Cancel'),
+                          child: Text(context.l10n.commonCancel),
                         ),
                     ],
                   ),

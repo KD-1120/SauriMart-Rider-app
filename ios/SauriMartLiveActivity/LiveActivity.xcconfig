@@ -1,0 +1,4 @@
+// Version numbers from Flutter, so the extension always matches the app
+// (App Store validation rejects a mismatch). Not the Runner xcconfigs: those
+// pull in CocoaPods settings the extension must not link.
+#include "../Flutter/Generated.xcconfig"

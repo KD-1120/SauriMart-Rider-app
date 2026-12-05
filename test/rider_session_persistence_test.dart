@@ -59,6 +59,13 @@ class HomeSession extends RiderSession {
   };
 }
 
+Future<void> waitForLaunch(WidgetTester tester, Finder target) async {
+  for (var i = 0; i < 200 && target.evaluate().isEmpty; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
+
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
@@ -136,7 +143,7 @@ void main() {
       MaterialApp(home: RiderLaunch(session: RiderSession())),
     );
     await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
+    await waitForLaunch(tester, find.byType(RiderWelcome));
     expect(find.byType(RiderWelcome), findsOneWidget);
   });
 
@@ -148,7 +155,7 @@ void main() {
       MaterialApp(home: RiderLaunch(session: HomeSession())),
     );
     await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
+    await waitForLaunch(tester, find.byType(ServerRiderHome));
     expect(find.byType(ServerRiderHome), findsOneWidget);
   });
 
@@ -163,7 +170,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
+    await waitForLaunch(tester, find.text('Unable to restore your session'));
     expect(find.text('Unable to restore your session'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.byType(RiderWelcome), findsNothing);

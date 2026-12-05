@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../profile/rider_profile.dart';
 import '../vehicle/rider_vehicle.dart';
+import '../vehicle/vehicle_gateway.dart';
 import '../reviews/rider_reviews.dart';
 import '../identity/rider_identity_verification.dart';
 import '../identity/identity_verification_service.dart';
@@ -24,12 +25,18 @@ import '../deliveries/rider_delivery_offer.dart';
 import '../deliveries/rider_available_deliveries.dart';
 import 'rider_dashboard.dart';
 import '../deliveries/rider_deliveries.dart';
+import '../deliveries/rider_delivery_details.dart' show DeliveryEarnings;
 import '../earnings/rider_earnings.dart';
 import '../earnings/rider_weekly_summary.dart';
 import '../earnings/rider_delivery_log.dart';
 import '../payout/payout_models.dart';
 import '../payout/rider_payout_method.dart';
+import '../safety/rider_safety.dart';
+import '../earnings/earnings_insights.dart';
 import '../../shared/widgets/shell_background.dart';
+import '../policies/rider_policies.dart';
+import '../policies/rider_policy_gateway.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -80,11 +87,13 @@ class RiderHome extends StatefulWidget {
     this.onSecurityTap,
     this.loadDeliveryEarnings,
     this.identityGateway,
+    this.vehicleGateway,
     this.initialVehicles = const [],
     this.vehicleAdded = false,
     this.appConfig = const RiderAppConfig(),
     this.session,
     this.notificationHub,
+    this.policyGateway,
   });
 
   final List<DeliveryRequest> requests;
@@ -119,8 +128,12 @@ class RiderHome extends StatefulWidget {
   final Future<void> Function(DeliveryItem item, String action, String? pin)?
   onDeliveryProgress;
   final ValueChanged<String>? onOpenActiveDelivery;
-  final Future<String?> Function(String deliveryId)? loadDeliveryEarnings;
+  final Future<DeliveryEarnings?> Function(String deliveryId)?
+  loadDeliveryEarnings;
   final IdentitySubmissionGateway? identityGateway;
+
+  /// Server-backed vehicle details; null keeps vehicles for the session.
+  final VehicleGateway? vehicleGateway;
   final List<VehicleDetails> initialVehicles;
   final bool vehicleAdded;
   final RiderAppConfig appConfig;
@@ -129,12 +142,78 @@ class RiderHome extends StatefulWidget {
   /// App notifications. When set, the bell shows the unread badge, banner and
   /// push taps route into this shell, and preferences are saved.
   final SauriNotificationHub? notificationHub;
+  final PolicyGateway? policyGateway;
 
   @override
   State<RiderHome> createState() => _RiderHomeState();
 }
 
 class _RiderHomeState extends State<RiderHome> {
+  RiderPolicyStatus? _policyStatus;
+  PolicyGateway? get _policyGateway =>
+      widget.policyGateway ??
+      (widget.session == null ? null : ServerPolicyGateway(widget.session!));
+
+  String _policySummary(BuildContext context) {
+    final status = _policyStatus!;
+    if (status.blocked) return 'Acceptance is overdue.';
+    final deadlines =
+        status.pending.map((p) => p.deadline).whereType<DateTime>().toList()
+          ..sort();
+    if (deadlines.isEmpty) return 'Review your pending policies.';
+    return 'Accept by ${MaterialLocalizations.of(context).formatMediumDate(deadlines.first.toLocal())}.';
+  }
+
+  Future<void> _refreshPolicies() async {
+    final gateway = _policyGateway;
+    if (gateway == null) return;
+    try {
+      final status = await gateway.status();
+      if (mounted) setState(() => _policyStatus = status);
+    } catch (_) {
+      // Policy availability must not prevent access to the rest of the app.
+    }
+  }
+
+  Future<void> _openPolicies() async {
+    final gateway = _policyGateway;
+    if (gateway == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            RiderPolicies(gateway: gateway, country: widget.profileCountry),
+      ),
+    );
+    if (mounted) await _refreshPolicies();
+  }
+
+  Future<void> _policyBlocked() async {
+    await _refreshPolicies();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.l10n.homePolicyAcceptanceRequired),
+        content: Text(
+          context.l10n.homeReviewAndAcceptTheRequired,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(context.l10n.homeNotNow),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _openPolicies();
+            },
+            child: Text(context.l10n.homeReviewPolicies),
+          ),
+        ],
+      ),
+    );
+  }
+
   bool _openNotificationSettings = false;
   bool _online = false;
   bool _changingOnline = false;
@@ -149,13 +228,14 @@ class _RiderHomeState extends State<RiderHome> {
   Future<void> _pullToRefresh() async {
     try {
       await widget.onRefresh!();
+      await _refreshPolicies();
     } catch (_) {
       if (mounted) {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Could not refresh',
-          message: 'Please check your connection and try again.',
+          title: context.l10n.commonCouldNotRefresh,
+          message: context.l10n.commonPleaseCheckYourConnectionAnd,
         );
       }
     }
@@ -186,8 +266,8 @@ class _RiderHomeState extends State<RiderHome> {
       showRiderNotice(
         context,
         type: RiderNoticeType.warning,
-        title: 'Complete verification',
-        message: 'Your identity and vehicle must be approved before you can go online. Open Account to continue setup.',
+        title: context.l10n.homeCompleteVerification,
+        message: context.l10n.homeYourIdentityAndVehicleMust,
       );
       return;
     }
@@ -199,18 +279,18 @@ class _RiderHomeState extends State<RiderHome> {
         final proceed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Location while online'),
-            content: const Text(
-              'SauriMart uses your location while you are online, including when the app is in the background, to find deliveries and share your progress. Allow location all the time in device settings.',
+            title: Text(context.l10n.homeLocationWhileOnline),
+            content: Text(
+              context.l10n.homeSaurimartUsesYourLocationWhile,
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.commonCancel),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Continue'),
+                child: Text(context.l10n.commonContinue),
               ),
             ],
           ),
@@ -226,7 +306,7 @@ class _RiderHomeState extends State<RiderHome> {
             showRiderNotice(
               context,
               type: RiderNoticeType.warning,
-              title: 'Location update unavailable',
+              title: context.l10n.homeLocationUpdateUnavailable,
               message: riderErrorMessage(
                 error,
                 fallback: 'We couldn’t update your location. Please try again.',
@@ -254,10 +334,14 @@ class _RiderHomeState extends State<RiderHome> {
         _syncOffers();
       }
       if (mounted) {
+        if (isPolicyRequired(error)) {
+          await _policyBlocked();
+          return;
+        }
         await showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Unable to change availability'),
+            title: Text(context.l10n.homeUnableToChangeAvailability),
             content: Text(
               riderErrorMessage(
                 error,
@@ -268,14 +352,14 @@ class _RiderHomeState extends State<RiderHome> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
+                child: Text(context.l10n.commonClose),
               ),
               TextButton(
                 onPressed: () {
                   Geolocator.openAppSettings();
                   Navigator.pop(context);
                 },
-                child: const Text('Settings'),
+                child: Text(context.l10n.homeSettings),
               ),
             ],
           ),
@@ -301,8 +385,8 @@ class _RiderHomeState extends State<RiderHome> {
               showRiderNotice(
                 context,
                 type: RiderNoticeType.warning,
-                title: 'Status update unavailable',
-                message: 'Could not update your offline status. Check your connection.',
+                title: context.l10n.homeStatusUpdateUnavailable,
+                message: context.l10n.homeCouldNotUpdateYourOffline,
               );
             }
           });
@@ -315,6 +399,7 @@ class _RiderHomeState extends State<RiderHome> {
     widget.notificationHub?.attachRouter(_routeNotification);
     widget.notificationHub?.addListener(_syncPreferences);
     _syncOffers();
+    _refreshPolicies();
   }
 
   /// Follows the hub's preferences: server values after launch, and the
@@ -397,7 +482,7 @@ class _RiderHomeState extends State<RiderHome> {
         showRiderNotice(
           context,
           type: RiderNoticeType.information,
-          title: 'Request no longer available',
+          title: context.l10n.homeRequestNoLongerAvailable,
           message: _online
               ? 'This request has expired or was taken. Here are the requests available now.'
               : 'This request has expired or was taken. Go online to receive new requests.',
@@ -440,7 +525,10 @@ class _RiderHomeState extends State<RiderHome> {
         } else {
           Navigator.of(context).push<void>(
             MaterialPageRoute<void>(
-              builder: (_) => RiderVehicle(vehicles: _vehicles),
+              builder: (_) => RiderVehicle(
+                vehicles: _vehicles,
+                gateway: widget.vehicleGateway,
+              ),
             ),
           );
         }
@@ -512,6 +600,7 @@ class _RiderHomeState extends State<RiderHome> {
         builder: (_) => RiderDeliveryOffer(
           request: request,
           gateway: widget.deliveryOfferGateway,
+          onPolicyRequired: _policyBlocked,
           initialMatch: _matches[request],
           onMatchChanged: (update) {
             if (mounted) setState(() => _matches[request] = update);
@@ -586,26 +675,26 @@ class _RiderHomeState extends State<RiderHome> {
                   _tab = index;
                   _settings = false;
                 }),
-                destinations: const [
+                destinations: [
                   NavigationDestination(
                     icon: Icon(Icons.home_outlined),
                     selectedIcon: Icon(Icons.home, color: _orange),
-                    label: 'Home',
+                    label: context.l10n.homeHome,
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.account_balance_wallet_outlined),
                     selectedIcon: Icon(Icons.account_balance_wallet),
-                    label: 'Earnings',
+                    label: context.l10n.homeEarnings,
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.calendar_today_outlined),
                     selectedIcon: Icon(Icons.calendar_month),
-                    label: 'Deliveries',
+                    label: context.l10n.commonDeliveries,
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.person_outline),
                     selectedIcon: Icon(Icons.person, color: _orange),
-                    label: 'Account',
+                    label: context.l10n.homeAccount,
                   ),
                 ],
               ),
@@ -688,7 +777,7 @@ class _RiderHomeState extends State<RiderHome> {
                           ),
                           if (_tab == 0 && !_settings)
                             IconButton(
-                              tooltip: 'Account',
+                              tooltip: context.l10n.homeAccount,
                               onPressed: () => setState(() => _tab = 3),
                               icon: CircleAvatar(
                                 backgroundColor: const Color(0xFFDAE6F2),
@@ -708,12 +797,12 @@ class _RiderHomeState extends State<RiderHome> {
                             )
                           else
                             IconButton(
-                              tooltip: 'Settings',
+                              tooltip: context.l10n.homeSettings,
                               onPressed: () {
                                 if (!widget.settingsAvailable) {
                                   showRiderNotice(
                                     context,
-                                    message: 'Account settings are not connected yet.',
+                                    message: context.l10n.homeAccountSettingsAreNotConnected,
                                   );
                                   return;
                                 }
@@ -750,7 +839,7 @@ class _RiderHomeState extends State<RiderHome> {
                               showRiderNotice(
                                 context,
                                 type: RiderNoticeType.error,
-                                title: 'Preferences not saved',
+                                title: context.l10n.homePreferencesNotSaved,
                                 message: riderErrorMessage(
                                   error,
                                   fallback: 'We couldn’t save your notification settings. Please try again.',
@@ -762,7 +851,7 @@ class _RiderHomeState extends State<RiderHome> {
                           if (widget.onNotificationPreferencesChanged == null) {
                             showRiderNotice(
                               context,
-                              message: 'Notification preferences are not connected yet.',
+                              message: context.l10n.homeNotificationPreferencesAreNotConnected,
                             );
                             return;
                           }
@@ -776,6 +865,15 @@ class _RiderHomeState extends State<RiderHome> {
                               ),
                             ),
                         onSecurity: widget.onSecurityTap,
+                        onPolicies: _policyGateway == null
+                            ? null
+                            : _openPolicies,
+                        onSafety: widget.session == null
+                            ? null
+                            : () => openRiderSafety(
+                                context,
+                                gateway: ServerSafetyGateway(widget.session!),
+                              ),
                         onHelp: () => Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(
                             builder: (_) => RiderHelpCenter(
@@ -830,7 +928,7 @@ class _RiderHomeState extends State<RiderHome> {
                             ),
                             TextButton(
                               onPressed: () => setState(() => _tab = 3),
-                              child: const Text('Continue'),
+                              child: Text(context.l10n.commonContinue),
                             ),
                           ],
                         ),
@@ -853,15 +951,15 @@ class _RiderHomeState extends State<RiderHome> {
                               color: riderInk,
                             ),
                             const SizedBox(width: 10),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Set up a payout method to receive your earnings.',
+                                context.l10n.homeSetUpAPayoutMethod,
                                 style: TextStyle(color: riderInk, fontSize: 12),
                               ),
                             ),
                             TextButton(
                               onPressed: widget.onSetupPayout ?? _openPayout,
-                              child: const Text('Set up'),
+                              child: Text(context.l10n.homeSetUp),
                             ),
                           ],
                         ),
@@ -884,7 +982,7 @@ class _RiderHomeState extends State<RiderHome> {
                                 Icons.delivery_dining,
                                 color: riderAccent,
                               ),
-                              title: const Text('Delivery in progress'),
+                              title: Text(context.l10n.homeDeliveryInProgress),
                               subtitle: Text(
                                 '${delivery.pickup} → ${delivery.dropoff}',
                                 maxLines: 2,
@@ -896,6 +994,21 @@ class _RiderHomeState extends State<RiderHome> {
                             ),
                           ),
                         ),
+                    if (!_settings &&
+                        _tab == 0 &&
+                        (_policyStatus?.pending.isNotEmpty ?? false))
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.description_outlined,
+                            color: riderAccent,
+                          ),
+                          title: Text(context.l10n.homePoliciesNeedYourReview),
+                          subtitle: Text(_policySummary(context)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _openPolicies,
+                        ),
+                      ),
                     if (!_settings && _tab == 0)
                       RiderDashboard(
                         requests: widget.requests
@@ -939,7 +1052,7 @@ class _RiderHomeState extends State<RiderHome> {
                                 entry.value.status == MatchStatus.inRunning)
                               ListTile(
                                 title: Text(entry.key.merchant),
-                                subtitle: const Text('Matching in progress'),
+                                subtitle: Text(context.l10n.homeMatchingInProgress),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () => _openOffer(entry.key),
                               ),
@@ -959,6 +1072,13 @@ class _RiderHomeState extends State<RiderHome> {
                         onWeeklySummary: widget.session == null
                             ? null
                             : _openWeeklySummary,
+                        insights: widget.session == null
+                            ? null
+                            : RiderEarningsInsights(
+                                gateway: ServerEarningsInsightsGateway(
+                                  widget.session!,
+                                ),
+                              ),
                       ),
                     if (!_settings && _tab == 3)
                       RiderProfile(
@@ -994,8 +1114,10 @@ class _RiderHomeState extends State<RiderHome> {
                             widget.onVehicleTap ??
                             () => Navigator.of(context).push<void>(
                               MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    RiderVehicle(vehicles: _vehicles),
+                                builder: (_) => RiderVehicle(
+                                  vehicles: _vehicles,
+                                  gateway: widget.vehicleGateway,
+                                ),
                               ),
                             ),
                         payoutMethod: _payoutMethod,

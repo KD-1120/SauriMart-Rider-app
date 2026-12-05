@@ -6,6 +6,7 @@ import '../../shared/rider_money.dart';
 import '../../shared/widgets/rider_dropdown.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../deliveries/rider_delivery_details.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _muted = Color(0xFF526077);
@@ -36,6 +37,18 @@ class DeliveryLogEntry {
   final DeliveryDetails? deliveryDetails;
   final String? transactionId, withdrawalId, reason;
 }
+
+/// Readable name for a wallet transaction reason, used when the server sends
+/// no description.
+String walletReasonLabel(String? reason) => switch (reason?.toUpperCase()) {
+  'DELIVERY_EARNINGS' => 'Delivery earnings',
+  'DELIVERY_EARNINGS_ADJUSTMENT' => 'Earnings adjustment',
+  'REFERRAL_BONUS' => 'Referral bonus',
+  'QUEST_BONUS' => 'Quest bonus',
+  'WITHDRAWAL' => 'Withdrawal',
+  'WITHDRAWAL_REFUND' => 'Withdrawal refund',
+  _ => 'Wallet transaction',
+};
 
 List<DeliveryLogEntry> sampleDeliveryLog(DateTime now) {
   final day = now.day;
@@ -159,13 +172,19 @@ class _WalletTransactionDetails extends StatelessWidget {
         entry.title.toLowerCase().contains('withdrawal');
     final reference = entry.withdrawalId ?? entry.transactionId;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(withdrawal ? 'Withdrawal Details' : 'Transaction Details'),
-      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
           children: [
+            RiderPageHeader(
+              title: withdrawal ? 'Withdrawal Details' : 'Transaction Details',
+              subtitle: withdrawal
+                  ? 'Review your withdrawal information.'
+                  : 'Review your transaction information.',
+              horizontalInset: 18,
+              onBack: () => Navigator.maybePop(context),
+            ),
+            const SizedBox(height: 22),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -174,8 +193,10 @@ class _WalletTransactionDetails extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.account_balance_wallet_outlined,
+                  Icon(
+                    entry.reason?.toUpperCase() == 'QUEST_BONUS'
+                        ? Icons.emoji_events_outlined
+                        : Icons.account_balance_wallet_outlined,
                     color: riderInk,
                   ),
                   const SizedBox(width: 16),
@@ -326,8 +347,8 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             RiderPageHeader(
-                              title: 'Delivery Log',
-                              subtitle: 'A record of your deliveries and transactions.',
+                              title: context.l10n.deliveryLogDeliveryLog,
+                              subtitle: context.l10n.deliveryLogARecordOfYourDeliveries,
                               horizontalInset: 18,
                               onBack: () => Navigator.maybePop(context),
                             ),
@@ -336,21 +357,21 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
                               children: [
                                 Expanded(
                                   child: _Filter<_ActivityFilter>(
-                                    label: 'Activity filter',
+                                    label: context.l10n.deliveryLogActivityFilter,
                                     icon: Icons.filter_list_rounded,
                                     value: _activity,
-                                    items: const [
+                                    items: [
                                       RiderDropdownOption(
                                         value: _ActivityFilter.all,
-                                        label: 'All Activities',
+                                        label: context.l10n.deliveryLogAllActivities,
                                       ),
                                       RiderDropdownOption(
                                         value: _ActivityFilter.delivery,
-                                        label: 'Delivery',
+                                        label: context.l10n.deliveryLogDelivery,
                                       ),
                                       RiderDropdownOption(
                                         value: _ActivityFilter.wallet,
-                                        label: 'Wallet',
+                                        label: context.l10n.deliveryLogWallet,
                                       ),
                                     ],
                                     onChanged: (value) {
@@ -363,21 +384,21 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: _Filter<_LogPeriod>(
-                                    label: 'Date filter',
+                                    label: context.l10n.deliveryLogDateFilter,
                                     icon: Icons.calendar_today_outlined,
                                     value: _period,
-                                    items: const [
+                                    items: [
                                       RiderDropdownOption(
                                         value: _LogPeriod.thisMonth,
-                                        label: 'This Month',
+                                        label: context.l10n.deliveryLogThisMonth,
                                       ),
                                       RiderDropdownOption(
                                         value: _LogPeriod.lastMonth,
-                                        label: 'Last Month',
+                                        label: context.l10n.deliveryLogLastMonth,
                                       ),
                                       RiderDropdownOption(
                                         value: _LogPeriod.allTime,
-                                        label: 'All Time',
+                                        label: context.l10n.deliveryLogAllTime,
                                       ),
                                     ],
                                     onChanged: (value) {
@@ -408,8 +429,8 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
                                     excludeFromSemantics: true,
                                   ),
                                   const SizedBox(height: 20),
-                                  const Text(
-                                    'No activity for these filters.',
+                                  Text(
+                                    context.l10n.deliveryLogNoActivityForTheseFilters,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: riderInk,
@@ -418,8 +439,8 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
                                     ),
                                   ),
                                   const SizedBox(height: 8),
-                                  const Text(
-                                    'We couldn’t find any deliveries or transactions for the selected filters.',
+                                  Text(
+                                    context.l10n.deliveryLogWeCouldnTFindAny,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(color: _muted),
                                   ),
@@ -430,7 +451,7 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
                                       _period = _LogPeriod.allTime;
                                     }),
                                     icon: const Icon(Icons.refresh),
-                                    label: const Text('Reset Filters'),
+                                    label: Text(context.l10n.deliveryLogResetFilters),
                                   ),
                                   const SizedBox(height: 10),
                                   OutlinedButton.icon(
@@ -441,7 +462,7 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
                                     icon: const Icon(
                                       Icons.calendar_today_outlined,
                                     ),
-                                    label: const Text('View This Month'),
+                                    label: Text(context.l10n.deliveryLogViewThisMonth),
                                   ),
                                 ],
                               )

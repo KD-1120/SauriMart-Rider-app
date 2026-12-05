@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/low_data_mode.dart';
 import '../../shared/rider_money.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/sauri_map.dart';
 import '../home/rider_dashboard.dart';
 import 'rider_delivery_offer.dart';
+import '../../l10n/l10n.dart';
 
 class RiderAvailableDeliveries extends StatefulWidget {
   const RiderAvailableDeliveries({
@@ -31,6 +33,9 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
   DeliveryRequest? _selectedObject;
   bool _locationsOnly = false;
   bool _expanded = false;
+
+  /// In low-data mode the map loads only when the rider asks for it.
+  bool _showMap = !LowDataMode.on;
 
   @override
   void dispose() {
@@ -69,7 +74,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
             latitude: p.$1,
             longitude: p.$2,
             kind: SauriPinKind.pickup,
-            title: 'Pickup: ${shown[i].merchant}',
+            title: context.l10n.availableDeliveriesPickup(shown[i].merchant),
           ),
         if (_dropoff(shown[i]) case final d?)
           SauriMapPin(
@@ -77,7 +82,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
             latitude: d.$1,
             longitude: d.$2,
             kind: SauriPinKind.dropoff,
-            title: 'Drop-off: ${shown[i].merchant}',
+            title: context.l10n.availableDeliveriesDropOff(shown[i].merchant),
           ),
       ],
     ];
@@ -121,8 +126,8 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Could not refresh',
-          message: 'Please check your connection and try again.',
+          title: context.l10n.commonCouldNotRefresh,
+          message: context.l10n.commonPleaseCheckYourConnectionAnd,
         );
       }
     }
@@ -142,10 +147,10 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       backgroundColor: riderSurface,
-      title: const Text('Available Deliveries'),
+      title: Text(context.l10n.availableDeliveriesAvailableDeliveries),
       actions: [
         IconButton(
-          tooltip: 'Expand or collapse delivery list',
+          tooltip: context.l10n.availableDeliveriesExpandOrCollapseDeliveryList,
           onPressed: _toggleSheet,
           icon: const Icon(Icons.format_list_bulleted),
         ),
@@ -172,6 +177,8 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
             Positioned.fill(
               child: points.isEmpty
                   ? _mapUnavailable(requests.isEmpty)
+                  : !_showMap
+                  ? _mapDeferred()
                   // Google Maps (same SDK and key as in-app navigation); it
                   // draws its own attribution.
                   : SauriMap(
@@ -193,8 +200,8 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Text(
-                    'Locations are approximate',
+                  child: Text(
+                    context.l10n.availableDeliveriesLocationsAreApproximate,
                     style: TextStyle(color: riderInk, fontSize: 11),
                   ),
                 ),
@@ -204,7 +211,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                 right: 12,
                 top: 8,
                 child: IconButton.filled(
-                  tooltip: 'Show all delivery locations',
+                  tooltip: context.l10n.availableDeliveriesShowAllDeliveryLocations,
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: riderInk,
@@ -286,7 +293,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                                       if (widget.onRefresh != null)
                                         IconButton(
                                           onPressed: _refresh,
-                                          tooltip: 'Refresh deliveries',
+                                          tooltip: context.l10n.availableDeliveriesRefreshDeliveries,
                                           icon: const Icon(
                                             Icons.refresh,
                                             color: riderInk,
@@ -305,9 +312,9 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Expanded(
+                                        Expanded(
                                           child: Text(
-                                            'Showing offers with locations',
+                                            context.l10n.availableDeliveriesShowingOffersWithLocations,
                                             style: TextStyle(
                                               fontSize: 12,
                                               color: Color(0xFF526581),
@@ -318,7 +325,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                                           onPressed: () => setState(
                                             () => _locationsOnly = false,
                                           ),
-                                          child: const Text('Show all'),
+                                          child: Text(context.l10n.availableDeliveriesShowAll),
                                         ),
                                       ],
                                     ),
@@ -363,6 +370,24 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
           ],
         );
       },
+    ),
+  );
+
+  Widget _mapDeferred() => ColoredBox(
+    color: const Color(0xFFEAF0F4),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 140),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.data_saver_on_outlined, size: 44, color: Color(0xFF8196A9)),
+            const SizedBox(height: 8),
+            Text(context.l10n.availableDeliveriesLowDataModeIsOn, style: TextStyle(color: Color(0xFF526581))),
+            TextButton(onPressed: () => setState(() => _showMap = true), child: Text(context.l10n.availableDeliveriesShowMap)),
+          ],
+        ),
+      ),
     ),
   );
 
@@ -471,7 +496,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                       alignment: Alignment.centerRight,
                       child: FilledButton(
                         onPressed: () => _view(item),
-                        child: const Text('View offer'),
+                        child: Text(context.l10n.availableDeliveriesViewOffer),
                       ),
                     ),
                   ],

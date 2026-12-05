@@ -100,6 +100,8 @@ void main() {
       250,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('2 items'));
     await tester.pumpAndSettle();
     expect(find.text('Package A'), findsOneWidget);

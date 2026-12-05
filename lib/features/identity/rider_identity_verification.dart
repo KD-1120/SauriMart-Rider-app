@@ -10,6 +10,7 @@ import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_dropdown.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import 'identity_verification_service.dart';
+import '../../l10n/l10n.dart';
 
 typedef IdentityLivenessRunner = Future<Uint8List?> Function(
   BuildContext context,
@@ -208,7 +209,7 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
             if (_message?.contains('camera access') ?? false)
               TextButton(
                 onPressed: Geolocator.openAppSettings,
-                child: const Text('Open app settings'),
+                child: Text(context.l10n.identityVerificationOpenAppSettings),
               ),
           ],
         ),
@@ -301,17 +302,17 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Uploaded document'),
+        title: Text(context.l10n.identityVerificationUploadedDocument),
         content: Image.network(
           uri.toString(),
           fit: BoxFit.contain,
           errorBuilder: (_, _, _) =>
-              const Text('Unable to load the document. Please try again.'),
+              Text(context.l10n.identityVerificationUnableToLoadTheDocument),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+            child: Text(context.l10n.commonClose),
           ),
         ],
       ),
@@ -346,8 +347,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
                   color: riderInk,
                 ),
               ),
-              const Text(
-                'Verified',
+              Text(
+                context.l10n.identityVerificationVerified,
                 style: TextStyle(color: Color(0xFF13833D), fontSize: 12),
               ),
             ],
@@ -358,7 +359,7 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
           TextButton.icon(
             onPressed: () => _viewIdentity(url),
             icon: const Icon(Icons.visibility_outlined),
-            label: const Text('View'),
+            label: Text(context.l10n.identityVerificationView),
           ),
       ],
     ),
@@ -367,8 +368,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
   List<Widget> _verified() => [
     _title('Identity Verification'),
     const SizedBox(height: 6),
-    const Text(
-      'Verify your identity to keep your rider account active.',
+    Text(
+      context.l10n.identityVerificationVerifyYourIdentityToKeep,
       style: TextStyle(color: Color(0xFF526581)),
     ),
     const SizedBox(height: 20),
@@ -378,7 +379,7 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
         color: const Color(0xFFE3F7E9),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.verified_rounded, color: Color(0xFF159B42), size: 42),
           SizedBox(width: 16),
@@ -387,7 +388,7 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Verified',
+                  context.l10n.identityVerificationVerified,
                   style: TextStyle(
                     fontFamily: 'Boing',
                     color: riderInk,
@@ -396,7 +397,7 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Your identity has been verified and your account is all set.',
+                  context.l10n.identityVerificationYourIdentityHasBeenVerified,
                 ),
               ],
             ),
@@ -416,8 +417,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Verification Details',
+          Text(
+            context.l10n.identityVerificationVerificationDetails,
             style: TextStyle(
               fontFamily: 'Boing',
               color: riderInk,
@@ -467,8 +468,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Uploaded Document',
+          Text(
+            context.l10n.identityVerificationUploadedDocument2,
             style: TextStyle(
               fontFamily: 'Boing',
               color: riderInk,
@@ -482,9 +483,9 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
               widget.verifiedDetails?.frontUrl,
             )
           else
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 10),
-              child: Text('Document image is not available.'),
+              child: Text(context.l10n.identityVerificationDocumentImageIsNotAvailable),
             ),
           if (widget.verifiedDetails?.backUrl != null)
             _documentCard(
@@ -501,8 +502,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
       } else {
         showRiderNotice(
           context,
-          title: 'Contact support',
-          message: 'To update verified identity information, open Account and raise a support ticket.',
+          title: context.l10n.commonContactSupport,
+          message: context.l10n.identityVerificationToUpdateVerifiedIdentityInformation,
         );
       }
     }, icon: Icons.edit_outlined),
@@ -520,7 +521,7 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
           }
         },
         icon: const Icon(Icons.visibility_outlined),
-        label: const Text('Review Details'),
+        label: Text(context.l10n.identityVerificationReviewDetails),
       ),
     ),
   ];
@@ -528,8 +529,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
   List<Widget> _intro() => [
     _title('Identity Verification'),
     const SizedBox(height: 8),
-    const Text(
-      'Verify your identity to activate your rider account and start receiving deliveries.',
+    Text(
+      context.l10n.identityVerificationVerifyYourIdentityToActivate,
     ),
     const SizedBox(height: 20),
     Image.asset(
@@ -546,11 +547,11 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
         border: Border.all(color: riderBorder),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Why verify your identity?',
+            context.l10n.identityVerificationWhyVerifyYourIdentity,
             style: TextStyle(
               fontFamily: 'Boing',
               fontWeight: FontWeight.w700,
@@ -561,9 +562,9 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.delivery_dining, color: riderAccent),
-            title: Text('Access deliveries'),
+            title: Text(context.l10n.identityVerificationAccessDeliveries),
             subtitle: Text(
-              'Get verified to go online and receive delivery requests.',
+              context.l10n.identityVerificationGetVerifiedToGoOnline,
             ),
           ),
           ListTile(
@@ -572,14 +573,14 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
               Icons.account_balance_wallet_outlined,
               color: riderAccent,
             ),
-            title: Text('Get paid'),
-            subtitle: Text('Receive your earnings in your chosen account.'),
+            title: Text(context.l10n.identityVerificationGetPaid),
+            subtitle: Text(context.l10n.identityVerificationReceiveYourEarningsInYour),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.shield_outlined, color: riderAccent),
-            title: Text('A safer community'),
-            subtitle: Text('Help keep SauriMart secure for everyone.'),
+            title: Text(context.l10n.identityVerificationASaferCommunity),
+            subtitle: Text(context.l10n.identityVerificationHelpKeepSaurimartSecureFor),
           ),
         ],
       ),
@@ -599,16 +600,16 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
   List<Widget> _document() => [
     _title('Your identity document'),
     const SizedBox(height: 8),
-    const Text(
-      'Enter your ID number, then photograph your document in a well-lit place.',
+    Text(
+      context.l10n.identityVerificationEnterYourIdNumberThen,
     ),
     const SizedBox(height: 24),
     RiderDropdown<IdentityCountry>(
       value: _country,
-      label: 'Country',
-      options: const [
-        RiderDropdownOption(value: IdentityCountry.ghana, label: 'Ghana'),
-        RiderDropdownOption(value: IdentityCountry.nigeria, label: 'Nigeria'),
+      label: context.l10n.commonCountry,
+      options: [
+        RiderDropdownOption(value: IdentityCountry.ghana, label: context.l10n.identityVerificationGhana),
+        RiderDropdownOption(value: IdentityCountry.nigeria, label: context.l10n.identityVerificationNigeria),
       ],
       onChanged: _busy || widget.accountCountry != null
           ? null
@@ -623,8 +624,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
       enabled: !_busy,
       maxLength: 32,
       textCapitalization: TextCapitalization.characters,
-      decoration: const InputDecoration(
-        labelText: 'ID number',
+      decoration: InputDecoration(
+        labelText: context.l10n.identityVerificationIdNumber,
         prefixIcon: Icon(Icons.badge_outlined),
       ),
       onChanged: (_) => setState(_resetEvidence),
@@ -671,8 +672,8 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
   List<Widget> _face() => [
     _title('Liveness check'),
     const SizedBox(height: 8),
-    const Text(
-      'Look at the camera and follow the on-screen instructions. Find a well-lit place and remove anything covering your face.',
+    Text(
+      context.l10n.identityVerificationLookAtTheCameraAnd,
     ),
     const SizedBox(height: 28),
     const Icon(Icons.face_retouching_natural, size: 120, color: riderInk),
@@ -689,24 +690,24 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
               _step = 1;
               _message = null;
             }),
-      child: const Text('Back to document'),
+      child: Text(context.l10n.identityVerificationBackToDocument),
     ),
   ];
 
   List<Widget> _review() => [
     _title('Review your details'),
     const SizedBox(height: 8),
-    const Text(
-      'Your document and liveness check are ready to submit for review.',
+    Text(
+      context.l10n.identityVerificationYourDocumentAndLivenessCheck,
     ),
     const SizedBox(height: 24),
-    const ListTile(
+    ListTile(
       leading: Icon(Icons.check_circle_outline, color: Colors.green),
-      title: Text('ID number matched'),
+      title: Text(context.l10n.identityVerificationIdNumberMatched),
     ),
-    const ListTile(
+    ListTile(
       leading: Icon(Icons.check_circle_outline, color: Colors.green),
-      title: Text('Liveness check completed'),
+      title: Text(context.l10n.identityVerificationLivenessCheckCompleted),
     ),
     const SizedBox(height: 16),
     if (widget.gateway == null)
@@ -722,15 +723,15 @@ class _RiderIdentityVerificationState extends State<RiderIdentityVerification> {
               _step = 1;
               _message = null;
             }),
-      child: const Text('Edit document details'),
+      child: Text(context.l10n.identityVerificationEditDocumentDetails),
     ),
   ];
 
   List<Widget> _submitted() => [
     _title('Identity details submitted'),
     const SizedBox(height: 8),
-    const Text(
-      'Your identity details have been saved. Your application can enter review once all required identity and vehicle details are complete.',
+    Text(
+      context.l10n.identityVerificationYourIdentityDetailsHaveBeen,
     ),
     const SizedBox(height: 24),
     _button('Done', () => Navigator.pop(context)),
@@ -744,7 +745,7 @@ Future<Uint8List?> _runLiveness(BuildContext context) async {
   return Navigator.of(context).push<Uint8List>(
     MaterialPageRoute(
       builder: (context) => Scaffold(
-        appBar: AppBar(title: const Text('Liveness check')),
+        appBar: AppBar(title: Text(context.l10n.identityVerificationLivenessCheck)),
         body: LivenessCameraView(
           config: const LivenessConfig(backendBaseUrl: null),
           onResult: (result) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/app_theme.dart';
 import '../sauri_notification.dart';
 import 'sauri_notification_card.dart';
+import '../../../l10n/l10n.dart';
 
 /// Explains why notifications matter before the system prompt appears.
 ///
@@ -44,8 +45,8 @@ class SauriNotificationPermissionOnboarding extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'Never miss a delivery',
+              Text(
+                context.l10n.sauriNotificationPermissionNeverMissADelivery,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Boing',
@@ -54,8 +55,8 @@ class SauriNotificationPermissionOnboarding extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Delivery requests expire quickly. Turn on notifications so you hear about them even when SauriMart Rider is in the background.',
+              Text(
+                context.l10n.sauriNotificationPermissionDeliveryRequestsExpireQuicklyTurn,
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, height: 1.45, color: sauriMuted),
               ),
@@ -106,7 +107,7 @@ class SauriNotificationPermissionOnboarding extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: const Text('Turn on notifications'),
+                child: Text(context.l10n.sauriNotificationPermissionTurnOnNotifications),
               ),
               const SizedBox(height: 8),
               TextButton(
@@ -115,11 +116,11 @@ class SauriNotificationPermissionOnboarding extends StatelessWidget {
                   foregroundColor: riderInk,
                   minimumSize: const Size.fromHeight(48),
                 ),
-                child: const Text('Not now'),
+                child: Text(context.l10n.sauriNotificationPermissionNotNow),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'You can change this any time in Settings › Notifications.',
+              Text(
+                context.l10n.sauriNotificationPermissionYouCanChangeThisAny,
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: sauriMuted),
               ),
@@ -151,16 +152,16 @@ class SauriNotificationPermissionCard extends StatelessWidget {
           size: 30,
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Text(
-            'Notifications are off. You may miss delivery requests while the app is closed.',
+            context.l10n.sauriNotificationPermissionNotificationsAreOffYouMay,
             style: TextStyle(color: Colors.white, fontSize: 12.5, height: 1.4),
           ),
         ),
         TextButton(
           onPressed: onEnable,
           style: TextButton.styleFrom(foregroundColor: riderAccent),
-          child: const Text('Turn on'),
+          child: Text(context.l10n.sauriNotificationPermissionTurnOn),
         ),
       ],
     ),

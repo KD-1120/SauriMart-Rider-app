@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saurimart_rider/features/auth/rider_registration.dart';
+import 'package:saurimart_rider/features/auth/rider_auth_code.dart';
+import 'package:saurimart_rider/features/auth/rider_reset_password.dart';
 import 'package:saurimart_rider/features/home/rider_home.dart';
 import 'package:saurimart_rider/features/identity/rider_identity_verification.dart';
 import 'package:saurimart_rider/features/payout/rider_payout_method.dart';
@@ -11,6 +14,38 @@ import 'package:saurimart_rider/shared/widgets/shell_background.dart';
 import 'package:saurimart_rider/shared/widgets/rider_page_header.dart';
 
 void main() {
+  testWidgets('account entry screens share the rider header', (tester) async {
+    for (final screen in <Widget>[
+      const RiderRegistration(),
+      const RiderForgotPassword(),
+      const RiderVerifyCode(),
+      const RiderResetPassword(),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: screen));
+      expect(
+        find.byType(RiderHeaderControls),
+        findsOneWidget,
+        reason: '$screen',
+      );
+      expect(
+        find.byType(ShellCornerPattern),
+        findsOneWidget,
+        reason: '$screen',
+      );
+      expect(find.byTooltip('Back'), findsOneWidget, reason: '$screen');
+      final scroll = tester.widget<SingleChildScrollView>(
+        find.byType(SingleChildScrollView).first,
+      );
+      expect(scroll.clipBehavior, Clip.hardEdge, reason: '$screen');
+      if (screen is RiderRegistration) {
+        expect(
+          tester.widget<Text>(find.text("Let's get Started")).style?.fontFamily,
+          'Boing',
+        );
+      }
+    }
+  });
+
   testWidgets('rider detail pages use the shared navigation decoration', (
     tester,
   ) async {
@@ -101,6 +136,28 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
+  testWidgets('home content is clipped between system and navigation bars', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpWidget(const MaterialApp(home: RiderHome()));
+    final list = find.byType(ListView).first;
+    expect(tester.widget<ListView>(list).clipBehavior, Clip.hardEdge);
+    final bounds = tester.getRect(list);
+    expect(bounds.top, greaterThanOrEqualTo(24));
+    expect(
+      bounds.bottom,
+      lessThanOrEqualTo(tester.getTopLeft(find.byType(NavigationBar)).dy),
+    );
+    await tester.drag(list, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListView>(list).clipBehavior, Clip.hardEdge);
+  });
   testWidgets('settings uses the same corner pattern', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: RiderHome()));
     await tester.tap(

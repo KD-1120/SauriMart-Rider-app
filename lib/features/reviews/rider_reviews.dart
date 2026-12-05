@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import '../../l10n/l10n.dart';
 
 class RiderReview {
   const RiderReview({required this.rating, required this.date, this.comment})
@@ -44,8 +45,8 @@ class RiderReviews extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Reviews',
+                    Text(
+                      context.l10n.reviewsReviews,
                       style: TextStyle(
                         fontFamily: 'Boing',
                         fontSize: 32,
@@ -53,8 +54,8 @@ class RiderReviews extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Ratings from customers on your deliveries.',
+                    Text(
+                      context.l10n.reviewsRatingsFromCustomersOnYour,
                       style: TextStyle(color: riderInk),
                     ),
                     const SizedBox(height: 20),
@@ -65,9 +66,9 @@ class RiderReviews extends StatelessWidget {
                     const SizedBox(height: 18),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Rating breakdown',
+                            context.l10n.reviewsRatingBreakdown,
                             style: TextStyle(
                               fontFamily: 'Boing',
                               fontSize: 20,
@@ -77,7 +78,7 @@ class RiderReviews extends StatelessWidget {
                         ),
                         if (totalCount != null && totalCount! > reviews.length)
                           Text(
-                            'Latest ${reviews.length}',
+                            context.l10n.reviewsLatest(reviews.length),
                             style: const TextStyle(
                               color: Color(0xFF526581),
                               fontSize: 12,
@@ -88,8 +89,8 @@ class RiderReviews extends StatelessWidget {
                     const SizedBox(height: 8),
                     _RatingBreakdown(reviews: reviews),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Review Details',
+                    Text(
+                      context.l10n.reviewsReviewDetails,
                       style: TextStyle(
                         fontFamily: 'Boing',
                         fontSize: 22,
@@ -102,9 +103,9 @@ class RiderReviews extends StatelessWidget {
               ),
             ],
             body: ordered.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
-                      'No reviews yet.',
+                      context.l10n.reviewsNoReviewsYet,
                       style: TextStyle(color: Color(0xFF526581)),
                     ),
                   )
@@ -273,7 +274,7 @@ class _Stars extends StatelessWidget {
   final double rating, size;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '$rating out of 5 stars',
+    label: context.l10n.reviewsOutOf5Stars(rating),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: List.generate(
@@ -336,9 +337,9 @@ class _ReviewCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Customer',
+                        context.l10n.reviewsCustomer,
                         style: TextStyle(
                           fontFamily: 'Boing',
                           color: riderInk,

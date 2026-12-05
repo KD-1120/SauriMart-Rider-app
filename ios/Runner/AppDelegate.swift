@@ -5,6 +5,9 @@ import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  /// Turn-by-turn Live Activity (Lock Screen and Dynamic Island).
+  private var guidanceActivity: GuidanceLiveActivityController?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -22,6 +25,9 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SauriMartStorage") {
       registerStorageChannel(registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SauriMartLiveActivity") {
+      guidanceActivity = GuidanceLiveActivityController(messenger: registrar.messenger())
     }
   }
 

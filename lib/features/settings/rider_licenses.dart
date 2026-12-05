@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import '../../l10n/l10n.dart';
 
 class RiderLicenses extends StatefulWidget {
   const RiderLicenses({super.key});
@@ -34,18 +35,18 @@ class _RiderLicensesState extends State<RiderLicenses> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
               children: [
                 RiderPageHeader(
-                  title: 'Open-source licences',
-                  subtitle: 'Software and data used by SauriMart Rider.',
+                  title: context.l10n.licensesOpenSourceLicences,
+                  subtitle: context.l10n.licensesSoftwareAndDataUsedBy,
                   onBack: () => Navigator.pop(context),
                 ),
                 const SizedBox(height: 22),
-                const Text(
-                  'Map data © OpenStreetMap contributors',
+                Text(
+                  context.l10n.licensesMapDataOpenstreetmapContributors,
                   style: TextStyle(color: riderInk),
                 ),
                 const SizedBox(height: 16),
                 if (snapshot.hasError)
-                  const Text('Could not load licences.')
+                  Text(context.l10n.licensesCouldNotLoadLicences)
                 else if (!snapshot.hasData)
                   const Center(child: CircularProgressIndicator())
                 else

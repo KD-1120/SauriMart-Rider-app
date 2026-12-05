@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide NavigationDestination;
 import 'package:saurimart_navigation/saurimart_navigation.dart';
 
 import '../../shared/app_theme.dart';
+import '../../l10n/l10n.dart';
 
 /// The rider's vehicle from `/rider/me`, used to pick Google's travel mode.
 /// Set by the home shell whenever the profile loads.
@@ -50,7 +51,9 @@ String routeStatusMessage(google.NavigationRouteStatus status) =>
     };
 
 /// What ended a guidance session.
-enum GuidanceResult { arrived, closed }
+/// How guidance ended. [switchToGoogle]: SauriMart could not find a route and
+/// the rider chose to continue in Google Navigation.
+enum GuidanceResult { arrived, closed, switchToGoogle }
 
 /// Google turn-by-turn guidance to one stop, with live time and distance.
 ///
@@ -263,7 +266,7 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
               style: TextButton.styleFrom(
                 foregroundColor: const Color(0xFFAF322B),
               ),
-              child: const Text('End'),
+              child: Text(context.l10n.googleGuidanceEnd),
             ),
           ],
         ),
@@ -295,7 +298,7 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
               Navigator.of(context).pop(GuidanceResult.closed);
             },
             icon: const Icon(Icons.map_outlined),
-            label: const Text('Open in maps app'),
+            label: Text(context.l10n.googleGuidanceOpenInMapsApp),
             style: FilledButton.styleFrom(
               backgroundColor: riderAccent,
               minimumSize: const Size.fromHeight(50),
@@ -303,7 +306,7 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(GuidanceResult.closed),
-            child: const Text('Back'),
+            child: Text(context.l10n.commonBack),
           ),
         ],
       ),

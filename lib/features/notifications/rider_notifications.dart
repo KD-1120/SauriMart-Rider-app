@@ -11,6 +11,7 @@ import 'sauri_notification_hub.dart';
 import 'sauri_notification_inbox.dart';
 import 'widgets/sauri_notification_card.dart';
 import 'widgets/sauri_notification_details.dart';
+import '../../l10n/l10n.dart';
 
 enum _Category { all, deliveries, payments, account, support }
 
@@ -81,8 +82,8 @@ class _RiderNotificationsState extends State<RiderNotifications> {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Could not update notifications',
-          message: 'Please try again.',
+          title: context.l10n.notificationsCouldNotUpdateNotifications,
+          message: context.l10n.notificationsPleaseTryAgain,
         );
       }
     } finally {
@@ -207,7 +208,7 @@ class _RiderNotificationsState extends State<RiderNotifications> {
                         children: [
                           IconButton.filledTonal(
                             onPressed: () => Navigator.pop(context),
-                            tooltip: 'Back',
+                            tooltip: context.l10n.commonBack,
                             icon: const Icon(Icons.arrow_back, color: riderInk),
                           ),
                           const Spacer(),
@@ -215,22 +216,22 @@ class _RiderNotificationsState extends State<RiderNotifications> {
                             onPressed: _marking || unreadCount == 0
                                 ? null
                                 : _markAll,
-                            tooltip: 'Mark all as read',
+                            tooltip: context.l10n.notificationsMarkAllAsRead,
                             icon: const Icon(Icons.done_all),
                           ),
                           if (widget.onSettings != null) ...[
                             const SizedBox(width: 8),
                             IconButton.filledTonal(
                               onPressed: widget.onSettings,
-                              tooltip: 'Notification settings',
+                              tooltip: context.l10n.notificationsNotificationSettings,
                               icon: const Icon(Icons.settings_outlined),
                             ),
                           ],
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Notifications',
+                      Text(
+                        context.l10n.notificationsNotifications,
                         style: TextStyle(
                           fontFamily: 'Boing',
                           fontSize: 30,
@@ -238,8 +239,8 @@ class _RiderNotificationsState extends State<RiderNotifications> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Stay updated on your deliveries, account and more.',
+                      Text(
+                        context.l10n.notificationsStayUpdatedOnYourDeliveries,
                         style: TextStyle(color: Color(0xFF46566D)),
                       ),
                       const SizedBox(height: 20),
@@ -286,7 +287,7 @@ class _RiderNotificationsState extends State<RiderNotifications> {
                                 ),
                                 TextButton(
                                   onPressed: _inbox.loaded ? _loadMore : _reload,
-                                  child: const Text('Try again'),
+                                  child: Text(context.l10n.commonTryAgain),
                                 ),
                               ],
                               if (visible.isEmpty && _inbox.loaded) ...[
@@ -298,8 +299,8 @@ class _RiderNotificationsState extends State<RiderNotifications> {
                                   excludeFromSemantics: true,
                                 ),
                                 const SizedBox(height: 20),
-                                const Text(
-                                  'No notifications yet',
+                                Text(
+                                  context.l10n.notificationsNoNotificationsYet,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontFamily: 'Boing',

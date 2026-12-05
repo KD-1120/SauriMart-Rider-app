@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/rider_services.dart';
 import 'app_theme.dart';
+import '../l10n/l10n.dart';
 
 enum RiderNoticeType { information, success, warning, error }
 
@@ -24,8 +25,8 @@ class RiderErrorWidget extends StatelessWidget {
             color: riderInk,
             fontSize: 13,
           ),
-          child: const Text(
-            'This part of the app couldn’t be displayed. Please try again.',
+          child: Text(
+            context.l10n.feedbackThisPartOfTheApp,
             textAlign: TextAlign.center,
           ),
         ),
@@ -91,6 +92,9 @@ String riderErrorMessage(
     if (error.statusCode == 401 && unauthorized != null) return unauthorized;
     if (error.statusCode == 401 || error.statusCode == 403) {
       return 'Your session may have expired. Please sign in again.';
+    }
+    if (error.isMaintenance) {
+      return 'SauriMart Rider is under maintenance. Deliveries already under way can still be finished.';
     }
     if (error.statusCode == 429) {
       return 'Too many attempts. Please wait a moment and try again.';
@@ -189,7 +193,7 @@ void showRiderNotice(
               ),
             ),
             IconButton(
-              tooltip: 'Dismiss message',
+              tooltip: context.l10n.feedbackDismissMessage,
               onPressed: messenger.hideCurrentSnackBar,
               icon: const Icon(Icons.close, size: 19, color: riderInk),
             ),

@@ -309,6 +309,9 @@ class CodeOverride {
         'PENDING' => OverrideStatus.pending,
         'APPROVED' => OverrideStatus.approved,
         'REJECTED' => OverrideStatus.rejected,
+        // Closed because the delivery was cancelled, failed or reassigned
+        // first; the delivery screen shows that outcome instead.
+        'CANCELLED' => OverrideStatus.none,
         _ => OverrideStatus.none,
       },
       decisionNote: json['decision_note'] is String

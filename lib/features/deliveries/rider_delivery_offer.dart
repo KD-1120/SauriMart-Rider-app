@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_money.dart';
 import '../../shared/rider_feedback.dart';
+import '../policies/rider_policy_gateway.dart';
 import '../home/rider_dashboard.dart';
+import '../../l10n/l10n.dart';
 
 enum MatchStatus { processing, inRunning, assigned, unavailable, expired }
 
@@ -32,12 +34,14 @@ class RiderDeliveryOffer extends StatefulWidget {
     this.onAccepted,
     this.initialMatch,
     this.onMatchChanged,
+    this.onPolicyRequired,
   });
   final DeliveryRequest request;
   final DeliveryOfferGateway? gateway;
   final VoidCallback? onAccepted;
   final MatchUpdate? initialMatch;
   final ValueChanged<MatchUpdate>? onMatchChanged;
+  final Future<void> Function()? onPolicyRequired;
   @override
   State<RiderDeliveryOffer> createState() => _RiderDeliveryOfferState();
 }
@@ -130,8 +134,16 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
           update.status == MatchStatus.inRunning) {
         _watch();
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
+        if (isPolicyRequired(error) && widget.onPolicyRequired != null) {
+          setState(
+            () => _error =
+                'Review the required policies before accepting this offer.',
+          );
+          await widget.onPolicyRequired!();
+          return;
+        }
         setState(
           () => _error = 'Could not send your response. Please try again.',
         );
@@ -228,8 +240,8 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
   }
 
   List<Widget> _offer() => [
-    const Text(
-      'Review the delivery and accept if you’re available.',
+    Text(
+      context.l10n.deliveryOfferReviewTheDeliveryAndAccept,
       textAlign: TextAlign.center,
     ),
     const SizedBox(height: 20),
@@ -245,8 +257,8 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
           children: [
             const Icon(Icons.schedule, color: Color(0xFFC52A21)),
             const SizedBox(width: 8),
-            const Text(
-              'Offer expires in',
+            Text(
+              context.l10n.deliveryOfferOfferExpiresIn,
               style: TextStyle(color: Color(0xFFC52A21)),
             ),
             const SizedBox(width: 12),
@@ -281,7 +293,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
                       _decline = true;
                       _error = null;
                     }),
-              child: const Text('Decline'),
+              child: Text(context.l10n.deliveryOfferDecline),
             ),
           ),
         ),
@@ -301,7 +313,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
   ];
 
   List<Widget> _declineForm() => [
-    const Text('Would you like to tell us why you can’t take this delivery?'),
+    Text(context.l10n.deliveryOfferWouldYouLikeToTell),
     const SizedBox(height: 18),
     RadioGroup<String>(
       groupValue: _reason,
@@ -336,7 +348,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
       minLines: 3,
       maxLines: 5,
       enabled: !_busy,
-      decoration: const InputDecoration(hintText: 'Add a note (optional)'),
+      decoration: InputDecoration(hintText: context.l10n.deliveryOfferAddANoteOptional),
     ),
     const SizedBox(height: 16),
     Row(
@@ -351,7 +363,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
                       _decline = false;
                       _error = null;
                     }),
-              child: const Text('Go back'),
+              child: Text(context.l10n.deliveryOfferGoBack),
             ),
           ),
         ),
@@ -361,7 +373,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
             height: 52,
             child: FilledButton(
               onPressed: _busy || _reason == null ? null : _submitDecline,
-              child: const Text('Submit decline'),
+              child: Text(context.l10n.deliveryOfferSubmitDecline),
             ),
           ),
         ),
@@ -369,7 +381,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
     ),
     TextButton(
       onPressed: _busy ? null : () => _submitDecline(withoutReason: true),
-      child: const Text('Decline without a reason'),
+      child: Text(context.l10n.deliveryOfferDeclineWithoutAReason),
     ),
   ];
 
@@ -446,7 +458,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
               Expanded(
                 child: Column(
                   children: [
-                    const Text('Matching ends in'),
+                    Text(context.l10n.deliveryOfferMatchingEndsIn),
                     Text(
                       _remaining(_match!.endsAt!),
                       style: const TextStyle(
@@ -462,7 +474,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
               Expanded(
                 child: Column(
                   children: [
-                    const Text('Riders interested'),
+                    Text(context.l10n.deliveryOfferRidersInterested),
                     Text(
                       '${_match!.ridersInterested}',
                       style: const TextStyle(
@@ -494,7 +506,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
       height: 52,
       child: FilledButton(
         onPressed: () => Navigator.pop(context, DeliveryOfferResult.assigned),
-        child: const Text('View delivery'),
+        child: Text(context.l10n.deliveryOfferViewDelivery),
       ),
     ),
   ];
@@ -511,7 +523,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
       height: 52,
       child: FilledButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Back to available deliveries'),
+        child: Text(context.l10n.deliveryOfferBackToAvailableDeliveries),
       ),
     ),
   ];
@@ -526,7 +538,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
       height: 52,
       child: FilledButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Back to available deliveries'),
+        child: Text(context.l10n.deliveryOfferBackToAvailableDeliveries),
       ),
     ),
   ];
@@ -571,9 +583,9 @@ class _RequestDetails extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 7),
-                  Text('Pickup: ${request.pickup} (${request.pickupDistance})'),
+                  Text(context.l10n.deliveryOfferPickup(request.pickup, request.pickupDistance)),
                   Text(
-                    'Drop-off: ${request.dropoff} (${request.dropoffDistance})',
+                    context.l10n.deliveryOfferDropOff(request.dropoff, request.dropoffDistance),
                   ),
                 ],
               ),

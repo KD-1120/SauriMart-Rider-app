@@ -173,6 +173,15 @@ class GeofenceMonitor extends ChangeNotifier {
     _subscription?.cancel();
     super.dispose();
   }
+
+  /// A one-off spoken message outside the geofence cues (e.g. a cancellation).
+  Future<void> announce(String text) async {
+    try {
+      await _announcer?.say(text);
+    } catch (_) {
+      // Speech is a courtesy; the screen shows the same thing.
+    }
+  }
 }
 
 /// Great-circle distance in metres.

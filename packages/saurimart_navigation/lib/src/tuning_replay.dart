@@ -47,7 +47,11 @@ class _RecordedRoutes implements NavigationRoutingProvider {
   final List<NavigationRoute> routes;
   int calls = 0;
   @override
-  Future<NavigationRoute> route(NavigationPoint origin, NavigationDestination destination) async {
+  Future<NavigationRoute> route(
+    NavigationPoint origin,
+    NavigationDestination destination, {
+    NavigationCourse? course,
+  }) async {
     // Preview gets the first route; each reroute the next recorded one, or
     // the last when the tuning reroutes more often than the ride did.
     final route = routes[math.min(calls, routes.length - 1)];
@@ -63,7 +67,12 @@ Future<ReplayOutcome> replayRecording(NavigationRecording recording, NavigationT
   final provider = _RecordedRoutes(routes);
   final start = DateTime.utc(2026);
   var now = start;
-  final navigator = SauriMartNavigator(routingProvider: provider, clock: () => now, tuning: tuning);
+  final navigator = SauriMartNavigator(
+    routingProvider: provider,
+    clock: () => now,
+    tuning: tuning,
+    previewRetryDelays: const [],
+  );
   final first = routes.first;
   final end = first.waypoints.isEmpty ? first.geometry.last : first.waypoints.last.point;
   await navigator.preview(recording.samples.first.point, NavigationDestination(point: end, label: 'End'));
@@ -84,7 +93,12 @@ Future<ReplayOutcome> replayRecording(NavigationRecording recording, NavigationT
   NavigationRoute? lastRoute;
   for (final sample in recording.samples) {
     now = start.add(Duration(milliseconds: sample.elapsedMs));
-    await navigator.updateLocation(sample.point, accuracyMeters: sample.accuracy);
+    await navigator.updateLocation(
+      sample.point,
+      accuracyMeters: sample.accuracy,
+      heading: sample.heading,
+      speed: sample.speed,
+    );
     final s = navigator.snapshot;
     if (s.state == NavigationState.arrived) break;
     final p = s.progress, route = s.route;

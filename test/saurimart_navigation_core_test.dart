@@ -26,7 +26,7 @@ class Provider implements NavigationRoutingProvider {
   @override
   Future<NavigationRoute> route(
     NavigationPoint origin,
-    NavigationDestination destination,
+    NavigationDestination destination, {NavigationCourse? course}
   ) {
     calls++;
     return pending?.future ?? Future.value(routeResult());
@@ -42,7 +42,7 @@ class FixedProvider implements NavigationRoutingProvider {
   @override
   Future<NavigationRoute> route(
     NavigationPoint origin,
-    NavigationDestination destination,
+    NavigationDestination destination, {NavigationCourse? course}
   ) {
     calls++;
     return Future.value(result);

@@ -19,13 +19,15 @@ class DeliveryRoutingProvider implements NavigationRoutingProvider {
   @override
   Future<NavigationRoute> route(
     NavigationPoint origin,
-    NavigationDestination destination,
-  ) async {
+    NavigationDestination destination, {
+    NavigationCourse? course,
+  }) async {
     if (assignment case final stop?) {
       final raw = await post('/rider/nav/v1/route', {
         'delivery_id': stop.id,
         'stop': stop.pickup ? 'pickup' : 'dropoff',
         'origin': {'lat': origin.latitude, 'lng': origin.longitude},
+        ...courseFields(course),
       });
       return parseDeliveryRoute(raw);
     }
@@ -37,6 +39,7 @@ class DeliveryRoutingProvider implements NavigationRoutingProvider {
       },
       'vehicle_type': 'motorcycle',
       'alternates': 0,
+      if (course != null) 'heading': course.headingDegrees,
     });
     return parseDeliveryRoute(raw);
   }
@@ -51,21 +54,38 @@ class BatchRoutingProvider implements MultiStopRoutingProvider {
   final String batchId;
 
   @override
-  Future<NavigationRoute> route(NavigationPoint origin, NavigationDestination destination) =>
-      routeRemaining(origin, const []);
+  Future<NavigationRoute> route(
+    NavigationPoint origin,
+    NavigationDestination destination, {
+    NavigationCourse? course,
+  }) => routeRemaining(origin, const [], course: course);
 
   @override
-  Future<NavigationRoute> routeRemaining(NavigationPoint origin, List<String> reachedKeys) async {
+  Future<NavigationRoute> routeRemaining(
+    NavigationPoint origin,
+    List<String> reachedKeys, {
+    NavigationCourse? course,
+  }) async {
     final raw = await post('/rider/nav/v1/batch-route', {
       'batch_id': batchId,
       'origin': {'lat': origin.latitude, 'lng': origin.longitude},
       if (reachedKeys.isNotEmpty) 'reached': reachedKeys,
+      ...courseFields(course),
     });
     final route = parseDeliveryRoute(raw);
     if (route.waypoints.isEmpty) throw const FormatException('Missing route stops');
     return route;
   }
 }
+
+/// Request fields for the rider's course: the service starts the route in
+/// the direction of travel. Empty when the course isn't trusted.
+Map<String, double> courseFields(NavigationCourse? course) => course == null
+    ? const {}
+    : {
+        'heading': double.parse(course.headingDegrees.toStringAsFixed(1)),
+        'speed_mps': double.parse(course.speedMps.toStringAsFixed(1)),
+      };
 
 List<NavigationPoint> decodePolyline5(String shape) {
   if (shape.isEmpty || shape.length > 2000000) {
@@ -169,6 +189,7 @@ NavigationRoute parseDeliveryRoute(dynamic raw) {
           streetName: street,
           speedLimit: firstLimit,
           stopLabel: endsLeg ? waypoints[legIndex].label : null,
+          lanes: _parseLanes(step['lanes']),
           geometryIndex: index,
           voice: List.unmodifiable([
             for (final cue in (step['voice'] as List? ?? const []))
@@ -194,6 +215,7 @@ NavigationRoute parseDeliveryRoute(dynamic raw) {
     duration: Duration(seconds: (raw['durationS'] as num).round()),
     provider: 'valhalla',
     isNavigable: true,
+    id: raw['id'] as String,
     waypoints: waypoints,
     segmentSpeedLimits: limits.isEmpty
         ? const []
@@ -221,6 +243,28 @@ List<NavigationWaypoint> _parseWaypoints(Object? raw) {
       else
         throw const FormatException('Invalid route stop'),
   ];
+}
+
+const _laneIndications = {
+  'uturn', 'sharp left', 'left', 'slight left', 'straight', 'slight right', 'right', 'sharp right', 'none',
+};
+
+/// NavStep.lanes: lanes at the step's maneuver, left to right. Anything
+/// malformed drops the whole set rather than show a wrong lane.
+List<NavigationLane> _parseLanes(Object? raw) {
+  if (raw is! List || raw.isEmpty || raw.length > 16) return const [];
+  final lanes = <NavigationLane>[];
+  for (final lane in raw) {
+    if (lane is! Map || lane['indications'] is! List || lane['valid'] is! bool) return const [];
+    final indications = [
+      for (final i in lane['indications'] as List)
+        if (i is String && _laneIndications.contains(i)) i,
+    ];
+    if (indications.isEmpty) return const [];
+    lanes.add(NavigationLane(indications: indications, valid: lane['valid'] as bool, active: lane['active'] == true));
+  }
+  // A lane set where no lane is usable says nothing useful.
+  return lanes.any((l) => l.valid) ? List.unmodifiable(lanes) : const [];
 }
 
 /// One NavSpeedLimitRun. "No limit" runs are dropped: the badge shows only

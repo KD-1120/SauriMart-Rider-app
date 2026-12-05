@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/rider_page_header.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -45,8 +47,8 @@ class RiderReferrals extends StatelessWidget {
             showRiderNotice(
               context,
               type: RiderNoticeType.error,
-              title: 'Could not refresh',
-              message: 'Please check your connection and try again.',
+              title: context.l10n.commonCouldNotRefresh,
+              message: context.l10n.commonPleaseCheckYourConnectionAnd,
             );
           }
         }
@@ -61,8 +63,8 @@ class RiderReferrals extends StatelessWidget {
       showRiderNotice(
         context,
         type: RiderNoticeType.success,
-        title: 'Copied',
-        message: 'Referral code copied.',
+        title: context.l10n.referralsCopied,
+        message: context.l10n.referralsReferralCodeCopied,
       );
     }
   }
@@ -82,8 +84,8 @@ class RiderReferrals extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Share your referral code',
+              Text(
+                context.l10n.referralsShareYourReferralCode,
                 style: TextStyle(
                   color: _navy,
                   fontFamily: 'Boing',
@@ -93,7 +95,7 @@ class RiderReferrals extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               SelectableText(
-                'Join me as a SauriMart rider! Use my referral code: $value',
+                context.l10n.referralsJoinMeAsASaurimart(value),
                 style: const TextStyle(color: _muted, fontSize: 16),
               ),
               const SizedBox(height: 16),
@@ -103,7 +105,7 @@ class RiderReferrals extends StatelessWidget {
                   _copy(context, value);
                 },
                 icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copy code'),
+                label: Text(context.l10n.referralsCopyCode),
               ),
             ],
           ),
@@ -132,31 +134,11 @@ class RiderReferrals extends StatelessWidget {
                       : const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
                   children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          onPressed: () => Navigator.maybePop(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFEDF1F5),
-                            foregroundColor: _navy,
-                            minimumSize: const Size.square(46),
-                          ),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                        const SizedBox(width: 16),
-                        const Expanded(
-                          child: Text(
-                            'Refer a Friend',
-                            style: TextStyle(
-                              color: _navy,
-                              fontSize: 24,
-                              fontFamily: 'Boing',
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
+                    RiderPageHeader(
+                      title: context.l10n.referralsReferAFriend,
+                      subtitle: context.l10n.referralsInviteFriendsAndEarnRewards,
+                      horizontalInset: 18,
+                      onBack: () => Navigator.maybePop(context),
                     ),
                     const SizedBox(height: 20),
                     ClipRRect(
@@ -167,13 +149,13 @@ class RiderReferrals extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(22, 22, 10, 26),
                           child: Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 flex: 6,
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Invite a Friend,\nEarn Rewards',
+                                      context.l10n.referralsInviteAFriendEarnRewards,
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 24,
@@ -183,7 +165,7 @@ class RiderReferrals extends StatelessWidget {
                                     ),
                                     SizedBox(height: 12),
                                     Text(
-                                      'Invite friends to join SauriMart.',
+                                      context.l10n.referralsInviteFriendsToJoinSaurimart,
                                       style: TextStyle(
                                         color: Color(0xFFE3EAF4),
                                         fontSize: 15,
@@ -217,8 +199,8 @@ class RiderReferrals extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Your Referral Code',
+                          Text(
+                            context.l10n.referralsYourReferralCode,
                             style: TextStyle(
                               color: Color(0xFF45566C),
                               fontSize: 16,
@@ -255,7 +237,7 @@ class RiderReferrals extends StatelessWidget {
                                         Icons.copy_rounded,
                                         size: 18,
                                       ),
-                                      label: const Text('Copy Code'),
+                                      label: Text(context.l10n.referralsCopyCode2),
                                     ),
                                     FilledButton.icon(
                                       onPressed: hasCode
@@ -269,7 +251,7 @@ class RiderReferrals extends StatelessWidget {
                                         Icons.share_outlined,
                                         size: 18,
                                       ),
-                                      label: const Text('Share'),
+                                      label: Text(context.l10n.referralsShare),
                                     ),
                                   ],
                                 ),
@@ -293,7 +275,7 @@ class RiderReferrals extends StatelessWidget {
                             Expanded(
                               child: _Stat(
                                 icon: Icons.people_alt_rounded,
-                                label: 'Successful Referrals',
+                                label: context.l10n.referralsSuccessfulReferrals,
                                 value: '$successfulReferrals',
                               ),
                             ),
@@ -307,7 +289,7 @@ class RiderReferrals extends StatelessWidget {
                             Expanded(
                               child: _Stat(
                                 icon: Icons.monetization_on_rounded,
-                                label: 'Total Earned',
+                                label: context.l10n.referralsTotalEarned,
                                 value: '$currency $totalEarned',
                               ),
                             ),
@@ -316,8 +298,8 @@ class RiderReferrals extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 26),
-                    const Text(
-                      'How it Works',
+                    Text(
+                      context.l10n.referralsHowItWorks,
                       style: TextStyle(
                         color: _navy,
                         fontSize: 22,
@@ -342,8 +324,8 @@ class RiderReferrals extends StatelessWidget {
                       last: true,
                     ),
                     const SizedBox(height: 22),
-                    const Text(
-                      'Your Referrals',
+                    Text(
+                      context.l10n.referralsYourReferrals,
                       style: TextStyle(
                         color: _navy,
                         fontSize: 22,
@@ -369,8 +351,8 @@ class RiderReferrals extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'No referrals yet',
+                      Text(
+                        context.l10n.referralsNoReferralsYet,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: _navy,
@@ -379,8 +361,8 @@ class RiderReferrals extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
-                        'Share your code to get started.',
+                      Text(
+                        context.l10n.referralsShareYourCodeToGet,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: _muted),
                       ),

@@ -39,6 +39,9 @@ dependencies:
   file_picker: ^8.3.7
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
   google_mlkit_document_scanner: ^0.7.2
   google_mlkit_text_recognition: 0.15.1
   material_ui: ^1.1.0
@@ -56,10 +59,16 @@ dependencies:
   firebase_messaging: ^17.1.0
   flutter_local_notifications: ^23.0.4
   audioplayers: ^6.8.1
+  qr_flutter: ^4.1.0
+  firebase_crashlytics: ^6.1.0
+  google_sign_in: ^7.2.0
+  sign_in_with_apple: ^8.2.0
 
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
@@ -74,6 +83,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Generates lib/l10n/generated/ from lib/l10n/*.arb (see l10n.yaml).
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -113,6 +124,7 @@ flutter:
 
   assets:
     - assets/brand/error-connection.png
+    - assets/brand/session-expired.webp
     - assets/brand/splash-logo.png
     - assets/brand/cart-mark.png
     - assets/brand/rider-hero.jpg

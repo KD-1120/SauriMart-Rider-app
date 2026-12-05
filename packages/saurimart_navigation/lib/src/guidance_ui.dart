@@ -92,7 +92,14 @@ IconData maneuverIcon(String? type, String? modifier) {
   return Icons.straight;
 }
 
+/// Brand fill for the turn card while guiding, day and night.
+const _turnFill = Color(0xFF0F5C99), _turnFillNight = Color(0xFF0B3F6B), _turnBand = Color(0xFF0A4675);
+
 /// The top card: maneuver arrow, distance and street, or a status message.
+///
+/// While guiding it is [filled] in SauriMart blue with white text, carries
+/// the [lanes] at the maneuver, and a "Then" strip for a maneuver that comes
+/// soon after.
 class GuidanceInstructionCard extends StatelessWidget {
   const GuidanceInstructionCard({
     super.key,
@@ -100,66 +107,259 @@ class GuidanceInstructionCard extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.action,
+    this.filled = false,
+    this.lanes = const [],
+    this.laneModifier,
+    this.thenIcon,
+    this.thenLabel,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
   final Widget? action;
+  final bool filled;
+  final List<NavigationLane> lanes;
+
+  /// Modifier of the maneuver the lanes lead to, to pick each lane's arrow.
+  final String? laneModifier;
+  final IconData? thenIcon;
+  final String? thenLabel;
 
   @override
   Widget build(BuildContext context) {
     final palette = GuidancePalette.of(context);
+    final night = palette == GuidancePalette.night;
+    final background = filled ? (night ? _turnFillNight : _turnFill) : palette.card;
+    final text = filled ? Colors.white : palette.text;
+    final muted = filled ? const Color(0xFFD6E6F5) : palette.muted;
+    final hasThen = thenIcon != null;
     return Semantics(
       liveRegion: true,
       container: true,
-      label: [title, ?subtitle].join(', '),
+      label: [title, ?subtitle, if (hasThen) 'then ${thenLabel ?? ''}'.trim()].join(', '),
       excludeSemantics: action == null,
-      child: Material(
-        color: palette.card,
-        elevation: 6,
-        shadowColor: Colors.black38,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 56, color: palette.text),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: palette.text,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            height: 1.1,
-                          ),
-                        ),
-                        if (subtitle != null && subtitle!.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: palette.muted, fontSize: 20, height: 1.15),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: background,
+            elevation: 6,
+            shadowColor: Colors.black38,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(icon, size: filled ? 64 : 56, color: text),
+                          const SizedBox(width: 18),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: text,
+                                    fontSize: filled ? 34 : 30,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.1,
+                                  ),
+                                ),
+                                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: filled ? text : muted,
+                                      fontSize: filled ? 22 : 20,
+                                      fontWeight: filled ? FontWeight.w600 : FontWeight.w400,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ],
-                      ],
-                    ),
+                      ),
+                      if (action != null) ...[const SizedBox(height: 12), action!],
+                    ],
                   ),
-                ],
+                ),
+                if (lanes.isNotEmpty)
+                  Container(
+                    color: filled ? _turnBand : palette.muted.withValues(alpha: 0.12),
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                    child: GuidanceLanes(lanes: lanes, modifier: laneModifier, color: text),
+                  ),
+              ],
+            ),
+          ),
+          if (hasThen)
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+                decoration: BoxDecoration(
+                  color: filled ? _turnBand : palette.card,
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Then', style: TextStyle(color: text, fontSize: 18, fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 8),
+                    Icon(thenIcon, color: text, size: 26),
+                  ],
+                ),
               ),
-              if (action != null) ...[const SizedBox(height: 12), action!],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Arrow for one lane indication (OSRM vocabulary).
+IconData laneIcon(String indication) => switch (indication) {
+      'left' => Icons.turn_left,
+      'right' => Icons.turn_right,
+      'slight left' => Icons.turn_slight_left,
+      'slight right' => Icons.turn_slight_right,
+      'sharp left' => Icons.turn_sharp_left,
+      'sharp right' => Icons.turn_sharp_right,
+      'uturn' => Icons.u_turn_left,
+      _ => Icons.straight,
+    };
+
+/// Lanes at the next maneuver, left to right. Lanes the rider can use are
+/// bright and show the arrow for the maneuver; the others are dimmed.
+class GuidanceLanes extends StatelessWidget {
+  const GuidanceLanes({super.key, required this.lanes, this.modifier, required this.color});
+  final List<NavigationLane> lanes;
+  final String? modifier;
+  final Color color;
+
+  /// The arrow a lane shows: the one matching the maneuver on a usable lane,
+  /// else the first painted.
+  static String arrowFor(NavigationLane lane, String? modifier) {
+    final wanted = switch (modifier) {
+      null || '' => 'straight',
+      'uturn' || 'u-turn' => 'uturn',
+      final m => m,
+    };
+    if (lane.valid && lane.indications.contains(wanted)) return wanted;
+    return lane.indications.first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final usable = lanes.where((l) => l.valid).length;
+    return Semantics(
+      label: 'Use ${usable == 1 ? 'the highlighted lane' : 'the $usable highlighted lanes'}',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < lanes.length; i++) ...[
+            if (i > 0)
+              Container(width: 1.5, height: 30, color: color.withValues(alpha: 0.35)),
+            SizedBox(
+              width: 44,
+              child: Icon(
+                laneIcon(arrowFor(lanes[i], modifier)),
+                size: 32,
+                color: lanes[i].valid ? color : color.withValues(alpha: 0.35),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Current speed beside the limit; turns red above the limit, as riders
+/// expect from in-car navigation.
+class GuidanceSpeedometer extends StatelessWidget {
+  const GuidanceSpeedometer({super.key, required this.metersPerSecond, this.limit});
+  final double metersPerSecond;
+  final NavigationSpeedLimit? limit;
+
+  int get value => (limit?.unit == 'mph' ? metersPerSecond * 2.23694 : metersPerSecond * 3.6).round();
+
+  /// Over the posted limit by more than a small tolerance.
+  bool get speeding => limit != null && value > limit!.value + 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = GuidancePalette.of(context);
+    final unit = limit?.unit ?? 'km/h';
+    return Semantics(
+      label: 'Speed $value $unit${speeding ? ', over the limit' : ''}',
+      excludeSemantics: true,
+      child: Container(
+        width: 68,
+        height: 68,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: speeding ? const Color(0xFFD32F2F) : palette.card,
+          shape: BoxShape.circle,
+          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('$value',
+                style: TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.w800, height: 1, color: speeding ? Colors.white : palette.text)),
+            Text(unit, style: TextStyle(fontSize: 10, color: speeding ? Colors.white : palette.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Re-centre" pill, shown after the rider moves the map by hand.
+class GuidanceRecenter extends StatelessWidget {
+  const GuidanceRecenter({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = GuidancePalette.of(context);
+    return Material(
+      color: palette.control,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(28),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.navigation, color: palette.accent, size: 24),
+              const SizedBox(width: 8),
+              Text('Re-centre', style: TextStyle(color: palette.accent, fontSize: 18, fontWeight: FontWeight.w700)),
             ],
           ),
         ),

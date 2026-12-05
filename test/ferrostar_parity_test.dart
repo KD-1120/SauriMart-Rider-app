@@ -119,7 +119,7 @@ class _Fixed implements NavigationRoutingProvider {
   final NavigationRoute result;
   int calls = 0;
   @override
-  Future<NavigationRoute> route(NavigationPoint origin, NavigationDestination destination) async {
+  Future<NavigationRoute> route(NavigationPoint origin, NavigationDestination destination, {NavigationCourse? course}) async {
     calls++;
     return result;
   }

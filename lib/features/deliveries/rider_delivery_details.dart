@@ -3,8 +3,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/rider_money.dart';
+import '../../shared/widgets/rider_page_header.dart';
+import '../../l10n/l10n.dart';
 
 const _muted = Color(0xFF526581);
+
+/// What a completed delivery paid the rider, and how that was reached.
+class DeliveryEarnings {
+  const DeliveryEarnings(this.amount, {this.breakdown = const []});
+  final String amount;
+
+  /// Label and value lines, e.g. ('Platform fee', '−₵1.00').
+  final List<(String, String)> breakdown;
+}
 
 class DeliveryDetails {
   const DeliveryDetails({
@@ -18,8 +30,10 @@ class DeliveryDetails {
     this.totalEarned,
     this.itemCount,
     this.items = const [],
+    this.earningsBreakdown = const [],
   });
   final String status;
+  final List<(String, String)> earningsBreakdown;
   final String? date,
       orderId,
       pickup,
@@ -30,7 +44,7 @@ class DeliveryDetails {
   final int? itemCount;
   final List<String> items;
 
-  DeliveryDetails withEarnings(String? value) => DeliveryDetails(
+  DeliveryDetails withEarnings(String? value, {List<(String, String)> breakdown = const []}) => DeliveryDetails(
     status: status,
     date: date,
     orderId: orderId,
@@ -41,6 +55,7 @@ class DeliveryDetails {
     totalEarned: value,
     itemCount: itemCount,
     items: items,
+    earningsBreakdown: breakdown,
   );
 }
 
@@ -92,7 +107,7 @@ class RiderDeliveryDetails extends StatelessWidget {
                     obscureText: true,
                     enabled: !busy,
                     decoration: InputDecoration(
-                      labelText: 'Customer PIN',
+                      labelText: context.l10n.deliveryDetailsCustomerPin,
                       errorText: error,
                     ),
                   )
@@ -109,7 +124,7 @@ class RiderDeliveryDetails extends StatelessWidget {
                 onPressed: busy
                     ? null
                     : () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.commonCancel),
               ),
               FilledButton(
                 onPressed: busy
@@ -160,14 +175,14 @@ class RiderDeliveryDetails extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Get Help'),
-        content: const Text(
-          'Support will be available when your account is connected.',
+        title: Text(context.l10n.deliveryDetailsGetHelp),
+        content: Text(
+          context.l10n.deliveryDetailsSupportWillBeAvailableWhen,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+            child: Text(context.l10n.commonClose),
           ),
         ],
       ),
@@ -200,31 +215,11 @@ class RiderDeliveryDetails extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
                 children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.maybePop(context),
-                        style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFFEDF1F5),
-                          foregroundColor: riderInk,
-                          minimumSize: const Size.square(46),
-                        ),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                      ),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Text(
-                          'Delivery Details',
-                          style: TextStyle(
-                            color: riderInk,
-                            fontFamily: 'Boing',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 24,
-                          ),
-                        ),
-                      ),
-                    ],
+                  RiderPageHeader(
+                    title: context.l10n.deliveryDetailsDeliveryDetails,
+                    subtitle: context.l10n.deliveryDetailsReviewYourDeliveryInformation,
+                    horizontalInset: 18,
+                    onBack: () => Navigator.maybePop(context),
                   ),
                   const SizedBox(height: 22),
                   Container(
@@ -317,7 +312,7 @@ class RiderDeliveryDetails extends StatelessWidget {
                         ),
                         if (hasId)
                           IconButton(
-                            tooltip: 'Copy order number',
+                            tooltip: context.l10n.deliveryDetailsCopyOrderNumber,
                             onPressed: () async {
                               await Clipboard.setData(
                                 ClipboardData(text: details.orderId!),
@@ -326,8 +321,8 @@ class RiderDeliveryDetails extends StatelessWidget {
                                 showRiderNotice(
                                   context,
                                   type: RiderNoticeType.success,
-                                  title: 'Copied',
-                                  message: 'Order number copied.',
+                                  title: context.l10n.deliveryDetailsCopied,
+                                  message: context.l10n.deliveryDetailsOrderNumberCopied,
                                 );
                               }
                             },
@@ -349,7 +344,7 @@ class RiderDeliveryDetails extends StatelessWidget {
                         const SizedBox(height: 8),
                         _InfoRow(
                           icon: Icons.storefront_outlined,
-                          label: 'Pickup Location',
+                          label: context.l10n.deliveryDetailsPickupLocation,
                           value: details.pickup,
                           onNavigate: details.pickup == null
                               ? null
@@ -358,7 +353,7 @@ class RiderDeliveryDetails extends StatelessWidget {
                         const Divider(height: 1),
                         _InfoRow(
                           icon: Icons.location_on_outlined,
-                          label: 'Drop-off Location',
+                          label: context.l10n.deliveryDetailsDropOffLocation,
                           value: details.dropoff,
                           orange: true,
                           onNavigate: details.dropoff == null
@@ -368,7 +363,7 @@ class RiderDeliveryDetails extends StatelessWidget {
                         const Divider(height: 1),
                         _InfoRow(
                           icon: Icons.access_time_rounded,
-                          label: 'Delivery Time',
+                          label: context.l10n.deliveryDetailsDeliveryTime,
                           value: details.deliveryTime,
                         ),
                         if (onBatchNavigation != null) ...[
@@ -378,8 +373,8 @@ class RiderDeliveryDetails extends StatelessWidget {
                             child: OutlinedButton.icon(
                               onPressed: onBatchNavigation,
                               icon: const Icon(Icons.alt_route),
-                              label: const Text(
-                                'Navigate all stops in this batch',
+                              label: Text(
+                                context.l10n.deliveryDetailsNavigateAllStopsInThis,
                               ),
                             ),
                           ),
@@ -398,9 +393,9 @@ class RiderDeliveryDetails extends StatelessWidget {
                           children: [
                             const Icon(Icons.paid_outlined, color: riderInk),
                             const SizedBox(width: 14),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Delivery Earnings',
+                                context.l10n.deliveryDetailsDeliveryEarnings,
                                 style: TextStyle(color: riderInk),
                               ),
                             ),
@@ -414,6 +409,16 @@ class RiderDeliveryDetails extends StatelessWidget {
                             ),
                           ],
                         ),
+                        for (final (label, value) in details.earningsBreakdown)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, left: 38),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(label, style: const TextStyle(color: _muted, fontSize: 13))),
+                                Text(value, style: const TextStyle(color: _muted, fontSize: 13)),
+                              ],
+                            ),
+                          ),
                         const SizedBox(height: 14),
                         Container(
                           padding: const EdgeInsets.all(12),
@@ -428,9 +433,9 @@ class RiderDeliveryDetails extends StatelessWidget {
                                 color: riderAccent,
                               ),
                               const SizedBox(width: 14),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Total Earned',
+                                  context.l10n.deliveryDetailsTotalEarned,
                                   style: TextStyle(
                                     color: riderInk,
                                     fontFamily: 'Boing',
@@ -515,8 +520,8 @@ class RiderDeliveryDetails extends StatelessWidget {
                       side: const BorderSide(color: riderInk),
                     ),
                     icon: const Icon(Icons.headset_mic_outlined),
-                    label: const Text(
-                      'Get Help',
+                    label: Text(
+                      context.l10n.deliveryDetailsGetHelp,
                       style: TextStyle(
                         fontFamily: 'Boing',
                         fontWeight: FontWeight.w700,
@@ -614,11 +619,36 @@ class _InfoRow extends StatelessWidget {
         ),
         if (onNavigate != null)
           IconButton(
-            tooltip: 'Navigate to $label',
+            tooltip: context.l10n.deliveryDetailsNavigateTo(label),
             onPressed: onNavigate,
             icon: const Icon(Icons.near_me_outlined, color: Color(0xFF115B9B)),
           ),
       ],
     ),
   );
+}
+
+/// Breakdown lines from `GET /rider/wallet/earnings/:id`: what the customer
+/// paid, what SauriMart kept, and the trip's distance and time.
+List<(String, String)> deliveryEarningsBreakdown(Map<String, dynamic> result, String currency) {
+  String money(Object? v, {bool minus = false}) {
+    final n = v is num ? v : num.tryParse('$v') ?? 0;
+    return formatRiderMinor(((minus ? -n : n) * 100).round(), currency);
+  }
+
+  final lines = <(String, String)>[];
+  final b = result['breakdown'];
+  if (b is Map) {
+    lines.add(('Delivery fee', money(b['customer_fee'])));
+    if ((b['platform_fee'] as num? ?? 0) > 0) lines.add(('Platform fee', money(b['platform_fee'], minus: true)));
+    final rate = ((b['commission_rate'] as num? ?? 0) * 100).round();
+    lines.add(('SauriMart commission ($rate%)', money(b['commission'], minus: true)));
+  }
+  final trip = result['trip'];
+  if (trip is Map) {
+    final m = trip['distance_m'] as num?, s = trip['duration_s'] as num?;
+    if (m != null && m > 0) lines.add(('Distance', '${(m / 1000).toStringAsFixed(1)} km'));
+    if (s != null && s > 0) lines.add(('Pickup to drop-off', '${(s / 60).round()} min'));
+  }
+  return lines;
 }

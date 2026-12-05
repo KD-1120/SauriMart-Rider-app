@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saurimart_rider/features/home/server_rider_home.dart';
 import 'package:saurimart_rider/services/rider_services.dart';
 import 'package:saurimart_rider/shared/app_theme.dart';
+import 'package:saurimart_rider/shared/widgets/shell_background.dart';
 
 class _Session implements RiderSession {
   bool authenticated = true;
@@ -184,6 +185,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Please sign in again'), findsOneWidget);
+    expect(find.byType(ShellCornerPattern), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/brand/session-expired.webp',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Sign in'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Sign in'));

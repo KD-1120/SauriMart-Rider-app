@@ -6,5 +6,10 @@
 	     builds with the production APNs environment automatically. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Sign in with Apple: also enable the capability on the App ID. -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>

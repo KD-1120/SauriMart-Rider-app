@@ -5,6 +5,7 @@ import '../../../shared/rider_feedback.dart';
 import '../../../shared/widgets/rider_page_header.dart';
 import '../sauri_notification.dart';
 import 'sauri_notification_card.dart';
+import '../../../l10n/l10n.dart';
 
 /// Full text of one notification, with its destination action.
 class SauriNotificationDetails extends StatelessWidget {
@@ -37,7 +38,7 @@ class SauriNotificationDetails extends StatelessWidget {
               children: [
                 RiderPageHeader(
                   horizontalInset: 18,
-                  title: 'Notification',
+                  title: context.l10n.sauriNotificationDetailsNotification,
                   subtitle: style.label,
                   onBack: () => Navigator.of(context).pop(),
                 ),
@@ -102,8 +103,8 @@ class SauriNotificationDetails extends StatelessWidget {
                       ),
                       if (n.isExpired()) ...[
                         const SizedBox(height: 14),
-                        const RiderInlineNotice(
-                          message: 'This request has expired.',
+                        RiderInlineNotice(
+                          message: context.l10n.sauriNotificationDetailsThisRequestHasExpired,
                           isError: false,
                         ),
                       ],

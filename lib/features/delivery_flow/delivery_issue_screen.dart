@@ -4,6 +4,7 @@ import '../../shared/app_theme.dart';
 import 'delivery_flow_gateway.dart';
 import 'delivery_flow_widgets.dart';
 import 'delivery_job.dart';
+import '../../l10n/l10n.dart';
 
 /// A reason the rider can report, mapped to delivery-service FailureReason.
 class DeliveryIssue {
@@ -73,15 +74,15 @@ class _DeliveryIssueScreenState extends State<DeliveryIssueScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Report this delivery?'),
+        title: Text(context.l10n.deliveryIssueReportThisDelivery),
         content: Text(
           widget.stop.stage == DeliveryStage.toPickup || widget.stop.stage == DeliveryStage.atPickup
               ? 'The order will be offered to another rider. This can’t be undone.'
               : 'Support will follow up about the order you’re carrying. This can’t be undone.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Go back')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Report')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.l10n.deliveryIssueGoBack)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.l10n.deliveryIssueReport)),
         ],
       ),
     );
@@ -96,7 +97,7 @@ class _DeliveryIssueScreenState extends State<DeliveryIssueScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
-        setState(() => _error = error is DeliveryActionException ? error.message : 'Could not report the problem. Please try again.');
+        setState(() => _error = error is DeliveryActionException ? error.message : context.l10n.deliveryIssueCouldNotReportTheProblem);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -108,12 +109,12 @@ class _DeliveryIssueScreenState extends State<DeliveryIssueScreen> {
     final issues = issuesFor(widget.stop.stage);
     return Scaffold(
       backgroundColor: riderSurface,
-      appBar: AppBar(backgroundColor: riderSurface, title: const Text('Can’t complete delivery')),
+      appBar: AppBar(backgroundColor: riderSurface, title: Text(context.l10n.deliveryIssueCanTCompleteDelivery)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            const Text('What’s the problem?', style: TextStyle(fontFamily: 'Boing', fontSize: 22, color: riderInk)),
+            Text(context.l10n.deliveryIssueWhatSTheProblem, style: TextStyle(fontFamily: 'Boing', fontSize: 22, color: riderInk)),
             const SizedBox(height: 4),
             Text(widget.stop.label, style: const TextStyle(color: flowMuted)),
             const SizedBox(height: 16),
@@ -147,8 +148,8 @@ class _DeliveryIssueScreenState extends State<DeliveryIssueScreen> {
               controller: _note,
               maxLength: 300,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Add details (optional)',
+              decoration: InputDecoration(
+                labelText: context.l10n.deliveryIssueAddDetailsOptional,
                 border: OutlineInputBorder(),
                 filled: true,
                 fillColor: Colors.white,

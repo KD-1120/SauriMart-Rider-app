@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
@@ -149,6 +150,36 @@ class ServerDeliveryFlowGateway implements DeliveryFlowGateway {
 
   String _id(String id) => Uri.encodeComponent(id);
 
+  /// One `Idempotency-Key` per logical action (for example "complete this
+  /// stop"), kept until the server gives a definite answer. A retry after a
+  /// timeout, dropped connection or 5xx reuses the key, so the server replays
+  /// the first result instead of acting twice. Static so the key outlives the
+  /// screen that made the request. Not persisted: after a restart the app
+  /// reconciles with the server before allowing a retry.
+  static final Map<String, String> _pendingKeys = {};
+
+  @visibleForTesting
+  static void resetPendingKeys() => _pendingKeys.clear();
+
+  static bool _outcomeUncertain(Object error) =>
+      error is! RiderApiException || (error.statusCode ?? 0) >= 500 ||
+      error.statusCode == 408 || error.statusCode == 429;
+
+  Future<T> _keyed<T>(
+    String slot,
+    Future<T> Function(Map<String, String> headers) send,
+  ) async {
+    final key = _pendingKeys[slot] ??= uuidV4();
+    try {
+      final result = await send({'Idempotency-Key': key});
+      _pendingKeys.remove(slot);
+      return result;
+    } catch (error) {
+      if (!_outcomeUncertain(error)) _pendingKeys.remove(slot);
+      rethrow;
+    }
+  }
+
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action();
@@ -208,56 +239,72 @@ class ServerDeliveryFlowGateway implements DeliveryFlowGateway {
   }
 
   @override
-  Future<void> arrivedAtPickup(DeliveryStop stop) => _guard(() async {
-    await session.request('POST',
-      '/rider/deliveries/${_id(stop.id)}/arrived-pickup',
-      body: await _withFix(), headers: {'Idempotency-Key': uuidV4()},
-    );
-  });
+  Future<void> arrivedAtPickup(DeliveryStop stop) => _guard(
+    () => _keyed('arrived-pickup:${stop.id}', (headers) async {
+      await session.request('POST',
+        '/rider/deliveries/${_id(stop.id)}/arrived-pickup',
+        body: await _withFix(), headers: headers,
+      );
+    }),
+  );
 
   @override
-  Future<void> confirmPickup(DeliveryJob job, DeliveryStop stop) =>
-      _guard(() async {
-        final path = job.isBatch
-            ? '/rider/deliveries/batch/${_id(job.batchId!)}/pickup'
-            : '/rider/deliveries/${_id(stop.id)}/pickup';
-        await session.request('PATCH', path, body: await _withFix(), headers: {'Idempotency-Key': uuidV4()});
-      });
+  Future<void> confirmPickup(DeliveryJob job, DeliveryStop stop) {
+    final path = job.isBatch
+        ? '/rider/deliveries/batch/${_id(job.batchId!)}/pickup'
+        : '/rider/deliveries/${_id(stop.id)}/pickup';
+    return _guard(
+      () => _keyed('pickup:$path', (headers) async {
+        await session.request('PATCH', path,
+            body: await _withFix(), headers: headers);
+      }),
+    );
+  }
 
   @override
-  Future<void> arrivedAtDropoff(DeliveryStop stop) => _guard(() async {
-    await session.request('POST',
-      '/rider/deliveries/${_id(stop.id)}/arrived',
-      body: await _withFix(), headers: {'Idempotency-Key': uuidV4()},
-    );
-  });
+  Future<void> arrivedAtDropoff(DeliveryStop stop) => _guard(
+    () => _keyed('arrived-dropoff:${stop.id}', (headers) async {
+      await session.request('POST',
+        '/rider/deliveries/${_id(stop.id)}/arrived',
+        body: await _withFix(), headers: headers,
+      );
+    }),
+  );
 
   @override
   Future<void> complete(DeliveryStop stop, String code, {String? photoKey}) =>
-      _guard(() async {
-        await session.patch(
-          '/rider/deliveries/${_id(stop.id)}/complete',
-          await _withFix({'pin': code, 'proof_of_delivery_key': ?photoKey}),
-        );
-      });
+      _guard(
+        () => _keyed('complete:${stop.id}:${photoKey ?? ''}', (headers) async {
+          await session.request('PATCH',
+            '/rider/deliveries/${_id(stop.id)}/complete',
+            body: await _withFix({'pin': code, 'proof_of_delivery_key': ?photoKey}),
+            headers: headers,
+          );
+        }),
+      );
 
   @override
   Future<void> fail(DeliveryStop stop, String reason, String reasonCode) =>
-      _guard(() async {
-        await session.patch('/rider/deliveries/${_id(stop.id)}/fail', {
-          'reason': reason,
-          'reason_code': reasonCode,
-        });
-      });
+      _guard(
+        () => _keyed('fail:${stop.id}:$reasonCode', (headers) async {
+          await session.request('PATCH', '/rider/deliveries/${_id(stop.id)}/fail',
+            body: {'reason': reason, 'reason_code': reasonCode},
+            headers: headers,
+          );
+        }),
+      );
 
   @override
   Future<void> recordContact(DeliveryStop stop, String channel) =>
-      _guard(() async {
-        await session.post(
-          '/rider/deliveries/${_id(stop.id)}/contact-attempt',
-          {'channel': channel},
-        );
-      });
+      _guard(
+        () => _keyed('contact:${stop.id}:$channel', (headers) async {
+          await session.request('POST',
+            '/rider/deliveries/${_id(stop.id)}/contact-attempt',
+            body: {'channel': channel},
+            headers: headers,
+          );
+        }),
+      );
 
   @override
   Future<WaitStatus> waitStatus(DeliveryStop stop) async => WaitStatus.fromJson(
@@ -276,12 +323,17 @@ class ServerDeliveryFlowGateway implements DeliveryFlowGateway {
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       'photo_key': photoKey,
     });
-    return CodeOverride.fromJson(
-      await session.post(
+    return _keyed('pod-override:${stop.id}:$photoKey', (headers) async {
+      final response = await session.request('POST',
         '/rider/deliveries/${_id(stop.id)}/pod-override',
-        body,
-      ),
-    );
+        body: body, headers: headers,
+      );
+      // A replay carries no request body; read the stored request back.
+      if (response is Map && response['replayed'] == true) {
+        return overrideStatus(stop);
+      }
+      return CodeOverride.fromJson(response);
+    });
   });
 
   @override

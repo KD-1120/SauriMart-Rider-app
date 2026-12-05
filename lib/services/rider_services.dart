@@ -24,6 +24,9 @@ class RiderApiException implements Exception {
 
   /// Numeric and boolean fields of a coded error body, such as `distance_m`.
   final Map<String, dynamic>? details;
+  /// The server refused this because rider maintenance is on.
+  bool get isMaintenance => statusCode == 503 && code == 'MAINTENANCE';
+
   @override
   String toString() => message;
 }
@@ -61,7 +64,34 @@ RiderApiException riderPublicApiError(http.Response response) {
             RegExp(r'^[A-Za-z0-9_-]{1,80}$').hasMatch(requestId)
         ? requestId
         : null,
+    code: data['code'] is String && RegExp(r'^[A-Z_]{1,40}$').hasMatch(data['code'] as String)
+        ? data['code'] as String
+        : null,
   );
+}
+
+/// Outcome of signing in with Google or Apple (`POST /rider/auth/social`).
+sealed class SocialSignInResult {
+  const SocialSignInResult();
+}
+
+/// Signed in; the session holds the tokens.
+class SocialSignedIn extends SocialSignInResult {
+  const SocialSignedIn();
+}
+
+/// The account has an authenticator app: answer [otpToken] with its code.
+class SocialSecondFactor extends SocialSignInResult {
+  const SocialSecondFactor(this.otpToken);
+  final String otpToken;
+}
+
+/// No account is linked yet: confirm an email address with a code, then
+/// finish with [RiderSession.socialComplete].
+class SocialEmailRequired extends SocialSignInResult {
+  const SocialEmailRequired(this.signupToken, {this.email, this.name});
+  final String signupToken;
+  final String? email, name;
 }
 
 /// The second-factor challenge returned by the password step of sign-in.
@@ -78,6 +108,10 @@ class RiderSession {
   RiderSession({FlutterSecureStorage? storage, this._client})
     : _storage = storage ?? const FlutterSecureStorage();
   static final instance = RiderSession();
+
+  /// Fires whenever any request is refused for maintenance, so the home
+  /// screen can reload the app config and show the maintenance screen.
+  static final maintenanceSignals = StreamController<void>.broadcast();
 
   /// Platform build number (Android versionCode / iOS CFBundleVersion), sent
   /// as X-App-Build so the server can switch features off for old builds.
@@ -106,6 +140,16 @@ class RiderSession {
   String? _refresh;
   Future<void>? _refreshing;
   bool get signedIn => _access != null && _refresh != null;
+
+  /// Told the signed-in rider's id (null after sign-out), for crash reports.
+  static void Function(String? riderId)? identityListener;
+  void _announceIdentity() {
+    try {
+      identityListener?.call(riderId);
+    } catch (_) {
+      // Diagnostics must never affect the session.
+    }
+  }
 
   String? get riderId {
     try {
@@ -180,6 +224,7 @@ class RiderSession {
       }
       _access = data['access'] as String;
       _refresh = data['refresh'] as String;
+      _announceIdentity();
       return true;
     }
     final access = await _storage.read(key: 'rider_access');
@@ -198,6 +243,7 @@ class RiderSession {
     );
     _access = access;
     _refresh = refresh;
+    _announceIdentity();
     return true;
   }
 
@@ -238,6 +284,65 @@ class RiderSession {
       authenticator: body['method'] == 'totp',
     );
   }
+
+  /// Keeps fresh tokens the service returned for this device, e.g. after
+  /// turning off 2FA ends every other session. Ignores bodies without them.
+  Future<void> adoptTokens(Object? body) async {
+    if (body is Map<String, dynamic> &&
+        body['access_token'] is String &&
+        body['refresh_token'] is String) {
+      await _save(body);
+    }
+  }
+
+  /// Signs in with a Google or Apple ID token, verified by delivery-service.
+  Future<SocialSignInResult> socialSignIn(String provider, String idToken, {String? nonce}) async {
+    final body = await _post('/rider/auth/social', {
+      'provider': provider,
+      'id_token': idToken,
+      'nonce': ?nonce,
+    });
+    return _socialResult(body);
+  }
+
+  Future<SocialSignInResult> _socialResult(Map<String, dynamic> body) async {
+    switch (body['status']) {
+      case 'email_required':
+        return SocialEmailRequired(
+          body['signup_token'] as String,
+          email: body['email'] as String?,
+          name: body['name'] as String?,
+        );
+      case 'mfa_required':
+        return SocialSecondFactor(body['otp_token'] as String);
+      default:
+        await _save(body);
+        return const SocialSignedIn();
+    }
+  }
+
+  /// Emails a code to [email] for a social sign-up.
+  Future<void> socialRequestEmail(String signupToken, String email) =>
+      _post('/rider/auth/social/email', {'signup_token': signupToken, 'email': email});
+
+  /// Finishes a social sign-up with the emailed code. A new account needs
+  /// [phone]; without it the service answers with code `PHONE_REQUIRED`
+  /// and the code stays valid.
+  Future<SocialSignInResult> socialComplete(
+    String signupToken,
+    String email,
+    String otp, {
+    String? phone,
+    String? country,
+  }) async => _socialResult(
+    await _post('/rider/auth/social/complete', {
+      'signup_token': signupToken,
+      'email': email,
+      'otp': otp,
+      'phone': ?phone,
+      'country': ?country,
+    }),
+  );
 
   /// Completes an authenticator challenge with a 6-digit code or a recovery code.
   Future<void> verifySecondFactor(String token, {String? otp, String? recoveryCode}) async => _save(
@@ -297,6 +402,7 @@ class RiderSession {
     );
     _access = access;
     _refresh = refresh;
+    _announceIdentity();
   }
 
   Future<void> _rotate() async {
@@ -336,7 +442,9 @@ class RiderSession {
         ...?headers,
       });
       if (body != null) request.body = jsonEncode(body);
-      final client = http.Client();
+      // An injected client (tests, the integration stub server) is shared and
+      // stays open; a client made here is closed after the request.
+      final client = _client ?? http.Client();
       try {
         final response = await client
             .send(request)
@@ -344,7 +452,7 @@ class RiderSession {
         return await http.Response.fromStream(response)
             .timeout(const Duration(seconds: 15));
       } finally {
-        client.close();
+        if (_client == null) client.close();
       }
     }
 
@@ -406,6 +514,9 @@ class RiderSession {
       } catch (_) {
         /* Error bodies are not necessarily JSON. */
       }
+      if (response.statusCode == 503 && code == 'MAINTENANCE') {
+        maintenanceSignals.add(null);
+      }
       throw RiderApiException(
         'Service request failed (${response.statusCode}).',
         statusCode: response.statusCode,
@@ -425,6 +536,7 @@ class RiderSession {
   Future<void> clear() async {
     _access = null;
     _refresh = null;
+    _announceIdentity();
     await _storage.delete(key: 'rider_access');
     await _storage.delete(key: 'rider_refresh');
     await _storage.delete(key: _sessionKey);

@@ -7,6 +7,8 @@ import '../../services/rider_services.dart';
 
 import 'rider_auth_code.dart';
 import '../../shared/widgets/auth_city_footer.dart';
+import 'rider_social_sign_in.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -58,7 +60,7 @@ class _RiderSignInState extends State<RiderSignIn> {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Could not sign in',
+          title: context.l10n.signInCouldNotSignIn,
           message: riderErrorMessage(
             error,
             unauthorized:
@@ -131,8 +133,8 @@ class _RiderSignInState extends State<RiderSignIn> {
                         children: [
                           Semantics(
                             header: true,
-                            child: const Text(
-                              'Welcome back',
+                            child: Text(
+                              context.l10n.signInWelcomeBack,
                               style: TextStyle(
                                 fontSize: 34,
                                 fontFamily: 'Boing',
@@ -143,8 +145,8 @@ class _RiderSignInState extends State<RiderSignIn> {
                             ),
                           ),
                           const SizedBox(height: 9),
-                          const Text(
-                            'Sign in to your rider account to continue.',
+                          Text(
+                            context.l10n.signInSignInToYourRider,
                             style: TextStyle(
                               fontSize: 16,
                               color: Color(0xFF526077),
@@ -225,8 +227,8 @@ class _RiderSignInState extends State<RiderSignIn> {
                               ),
                               onPressed: () =>
                                   _open(const RiderForgotPassword()),
-                              child: const Text(
-                                'Forgot password?',
+                              child: Text(
+                                context.l10n.signInForgotPassword,
                                 style: TextStyle(fontWeight: FontWeight.w500),
                               ),
                             ),
@@ -247,15 +249,17 @@ class _RiderSignInState extends State<RiderSignIn> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('Sign In'),
+                                Text(context.l10n.signInSignIn),
                                 SizedBox(width: 12),
                                 Icon(Icons.arrow_forward_rounded),
                               ],
                             ),
                           ),
+                          const SizedBox(height: 20),
+                          const RiderSocialButtons(),
                         ],
                       ),
                     ),
@@ -307,7 +311,7 @@ class _RiderBanner extends StatelessWidget {
               top: MediaQuery.paddingOf(context).top + 12,
               left: 24,
               child: IconButton(
-                tooltip: 'Back',
+                tooltip: context.l10n.commonBack,
                 onPressed: () => Navigator.maybePop(context),
                 style: IconButton.styleFrom(
                   backgroundColor: const Color(0x663F7198),

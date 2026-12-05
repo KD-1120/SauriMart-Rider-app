@@ -9,6 +9,8 @@ import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_dropdown.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../identity/identity_verification_service.dart';
+import 'vehicle_gateway.dart';
+import '../../l10n/l10n.dart';
 
 class VehicleDetails {
   const VehicleDetails({
@@ -33,8 +35,14 @@ class RiderVehicle extends StatefulWidget {
     required this.vehicles,
     this.scanner = const NativeIdentityScanner(),
     this.photoCapture,
+    this.gateway,
   });
   final List<VehicleDetails> vehicles;
+
+  /// When set, the vehicle is loaded from and submitted to delivery-service
+  /// (one vehicle per rider, the one dispatch matches on). Without it the
+  /// screen keeps vehicles for the session only.
+  final VehicleGateway? gateway;
   final IdentityScanner scanner;
   final Future<Uint8List?> Function()? photoCapture;
 
@@ -50,13 +58,42 @@ class _RiderVehicleState extends State<RiderVehicle> {
   int? _editing;
   bool _form = false, _busy = false;
   String? _error;
+  VehicleRecord? _record;
+  bool _loading = false;
+  String? _loadError;
+
+  bool get _server => widget.gateway != null;
 
   @override
   void initState() {
     super.initState();
-    _form = widget.vehicles.isEmpty;
+    _form = !_server && widget.vehicles.isEmpty;
     _model.addListener(_changed);
     _registration.addListener(_changed);
+    if (_server) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final record = await widget.gateway!.load();
+      if (!mounted) return;
+      setState(() {
+        _record = record;
+        _loading = false;
+      });
+      if (record == null) _openForm();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = 'We couldn’t load your vehicle. Check your connection and try again.';
+        });
+      }
+    }
   }
 
   void _changed() => setState(() {});
@@ -68,14 +105,35 @@ class _RiderVehicleState extends State<RiderVehicle> {
     super.dispose();
   }
 
-  bool get _valid =>
-      _type != null &&
-      _model.text.trim().isNotEmpty &&
-      _registration.text.trim().isNotEmpty &&
-      _registrationDocument != null &&
-      _vehiclePhoto != null;
+  bool get _valid {
+    final details = _type != null &&
+        _model.text.trim().isNotEmpty &&
+        _registration.text.trim().isNotEmpty;
+    if (!_server) return details && _registrationDocument != null && _vehiclePhoto != null;
+    // Stored images count; a bicycle has no registration card.
+    final photo = _vehiclePhoto != null || _record?.photoUrl != null;
+    final registration = _type == 'Bicycle' ||
+        _registrationDocument != null ||
+        (_record?.hasRegistration ?? false);
+    return details && photo && registration;
+  }
 
   void _openForm([int? index]) {
+    if (_server) {
+      final record = _record;
+      setState(() {
+        _editing = null;
+        _type = record == null || !vehicleTypeLabels.containsValue(record.type) ? null : record.type;
+        _model.text = record?.model ?? '';
+        _registration.text = record?.plate ?? '';
+        _registrationDocument = null;
+        _roadworthyDocument = null;
+        _vehiclePhoto = null;
+        _error = null;
+        _form = true;
+      });
+      return;
+    }
     final vehicle = index == null ? null : widget.vehicles[index];
     setState(() {
       _editing = index;
@@ -152,7 +210,42 @@ class _RiderVehicleState extends State<RiderVehicle> {
     }
   }
 
+  Future<void> _submit() async {
+    if (!_valid || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final record = await widget.gateway!.submit(VehicleSubmission(
+        type: _type!,
+        model: _model.text.trim(),
+        plate: _registration.text.trim(),
+        photo: _vehiclePhoto,
+        registration: _registrationDocument,
+        roadworthy: _roadworthyDocument,
+      ));
+      if (!mounted) return;
+      setState(() {
+        _record = record;
+        _form = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error is RiderVehicleMessage
+            ? error.message
+            : context.l10n.vehicleWeCouldnTSubmitYour);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _save() {
+    if (_server) {
+      _submit();
+      return;
+    }
     if (!_valid || _busy) return;
     final vehicle = VehicleDetails(
       type: _type!,
@@ -176,18 +269,18 @@ class _RiderVehicleState extends State<RiderVehicle> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove vehicle?'),
-        content: const Text(
-          'This removes the vehicle and its documents from this session.',
+        title: Text(context.l10n.vehicleRemoveVehicle),
+        content: Text(
+          context.l10n.vehicleThisRemovesTheVehicleAnd,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
+            child: Text(context.l10n.commonRemove),
           ),
         ],
       ),
@@ -204,7 +297,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
   Widget build(BuildContext context) => Scaffold(
     appBar: RiderHeaderBar(
       onBack: () {
-        if (_form && widget.vehicles.isNotEmpty) {
+        if (_form && (_server ? _record != null : widget.vehicles.isNotEmpty)) {
           setState(() => _form = false);
         } else {
           Navigator.pop(context);
@@ -214,7 +307,25 @@ class _RiderVehicleState extends State<RiderVehicle> {
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        child: _form ? _buildForm() : _buildVehicles(),
+        child: _server && _loading
+            ? const Padding(
+                padding: EdgeInsets.only(top: 80),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : _server && _loadError != null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RiderInlineNotice(message: _loadError!),
+                  const SizedBox(height: 16),
+                  FilledButton(onPressed: _load, child: Text(context.l10n.commonTryAgain)),
+                ],
+              )
+            : _form
+            ? _buildForm()
+            : _server
+            ? _buildServerVehicle()
+            : _buildVehicles(),
       ),
     ),
   );
@@ -271,19 +382,21 @@ class _RiderVehicleState extends State<RiderVehicle> {
       ),
       const SizedBox(height: 22),
       _notice(
-        'Your vehicle will need to be reviewed by SauriMart. Details are kept for this session until submission is available.',
+        _server
+            ? 'SauriMart reviews your vehicle with your identity documents. Changing it sends it back for review.'
+            : 'Your vehicle will need to be reviewed by SauriMart. Details are kept for this session until submission is available.',
       ),
       const SizedBox(height: 24),
       _label('Vehicle Type *'),
       RiderDropdown<String>(
         value: _type,
-        label: 'Vehicle Type',
+        label: context.l10n.vehicleVehicleType,
         icon: Icons.two_wheeler_outlined,
-        hint: 'Select vehicle type',
-        options: const [
-          RiderDropdownOption(value: 'Bike', label: 'Bike'),
-          RiderDropdownOption(value: 'Bicycle', label: 'Bicycle'),
-          RiderDropdownOption(value: 'Car', label: 'Car'),
+        hint: context.l10n.vehicleSelectVehicleType,
+        options: [
+          RiderDropdownOption(value: 'Bike', label: context.l10n.vehicleBike),
+          RiderDropdownOption(value: 'Bicycle', label: context.l10n.vehicleBicycle),
+          RiderDropdownOption(value: 'Car', label: context.l10n.vehicleCar),
         ],
         onChanged: _busy ? null : (value) => setState(() => _type = value),
       ),
@@ -292,9 +405,9 @@ class _RiderVehicleState extends State<RiderVehicle> {
       TextField(
         controller: _model,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           prefixIcon: Icon(Icons.directions_bike_outlined),
-          hintText: 'e.g. Honda CG 125',
+          hintText: context.l10n.vehicleEGHondaCg125,
         ),
       ),
       const SizedBox(height: 18),
@@ -302,39 +415,39 @@ class _RiderVehicleState extends State<RiderVehicle> {
       TextField(
         controller: _registration,
         textCapitalization: TextCapitalization.characters,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           prefixIcon: Icon(Icons.confirmation_number_outlined),
-          hintText: 'e.g. GH-123-16',
+          hintText: context.l10n.vehicleEGGh12316,
         ),
       ),
       const SizedBox(height: 26),
-      const Text(
-        'Vehicle Documents *',
+      Text(
+        context.l10n.vehicleVehicleDocuments,
         style: TextStyle(fontFamily: 'Boing', fontSize: 21, color: riderInk),
       ),
       const SizedBox(height: 4),
-      const Text(
-        'Capture clear photos of the required documents.',
+      Text(
+        context.l10n.vehicleCaptureClearPhotosOfThe,
         style: TextStyle(color: Color(0xFF46566D)),
       ),
       const SizedBox(height: 14),
       _document(
         'Vehicle Photo',
-        'A clear photo of your vehicle',
+        _record?.photoUrl != null ? 'On file. Retake to replace it.' : 'A clear photo of your vehicle',
         _vehiclePhoto != null,
         _captureVehiclePhoto,
       ),
       const SizedBox(height: 10),
       _document(
-        'Vehicle Registration Card',
-        'Front or full document',
+        _server && _type == 'Bicycle' ? 'Vehicle Registration Card (optional)' : 'Vehicle Registration Card',
+        _record?.hasRegistration ?? false ? 'On file. Retake to replace it.' : 'Front or full document',
         _registrationDocument != null,
         () => _capture(true),
       ),
       const SizedBox(height: 10),
       _document(
         'Roadworthy Certificate',
-        'If required',
+        _record?.roadworthyUrl != null ? 'On file. Retake to replace it.' : 'If required',
         _roadworthyDocument != null,
         () => _capture(false),
       ),
@@ -346,7 +459,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
       if (_error?.contains('camera access') ?? false)
         TextButton(
           onPressed: Geolocator.openAppSettings,
-          child: const Text('Open app settings'),
+          child: Text(context.l10n.vehicleOpenAppSettings),
         ),
       const SizedBox(height: 28),
       SizedBox(
@@ -354,7 +467,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
         child: FilledButton.icon(
           onPressed: _valid && !_busy ? _save : null,
           icon: const Icon(Icons.check_circle_outline),
-          label: const Text('Save Vehicle'),
+          label: Text(_server ? (_busy ? 'Submitting…' : 'Submit for Review') : 'Save Vehicle'),
         ),
       ),
     ],
@@ -433,7 +546,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
         child: FilledButton.icon(
           onPressed: () => _openForm(),
           icon: const Icon(Icons.add_circle_outline),
-          label: const Text('Add Another Vehicle'),
+          label: Text(context.l10n.vehicleAddAnotherVehicle),
         ),
       ),
     ],
@@ -510,7 +623,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
                     color: riderInk,
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(child: Text('Registration Number')),
+                  Expanded(child: Text(context.l10n.vehicleRegistrationNumber)),
                   Flexible(
                     child: Text(
                       vehicle.registration,
@@ -525,7 +638,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
                 children: [
                   const Icon(Icons.description_outlined, color: riderInk),
                   const SizedBox(width: 12),
-                  const Expanded(child: Text('Document Status')),
+                  Expanded(child: Text(context.l10n.vehicleDocumentStatus)),
                   Text(
                     vehicle.verified ? 'Verified' : 'Not submitted',
                     style: TextStyle(
@@ -546,7 +659,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
               child: OutlinedButton.icon(
                 onPressed: () => _openForm(index),
                 icon: const Icon(Icons.edit_outlined),
-                label: const Text('Edit'),
+                label: Text(context.l10n.vehicleEdit),
               ),
             ),
             const SizedBox(width: 12),
@@ -554,8 +667,8 @@ class _RiderVehicleState extends State<RiderVehicle> {
               child: OutlinedButton.icon(
                 onPressed: () => _remove(index),
                 icon: const Icon(Icons.delete_outline, color: Colors.red),
-                label: const Text(
-                  'Remove',
+                label: Text(
+                  context.l10n.commonRemove,
                   style: TextStyle(color: Colors.red),
                 ),
               ),
@@ -565,4 +678,113 @@ class _RiderVehicleState extends State<RiderVehicle> {
       ],
     ),
   );
+
+  Widget _buildServerVehicle() {
+    final record = _record!;
+    final (status, color) = switch (record.review) {
+      VehicleReviewState.verified => ('Verified', const Color(0xFF168343)),
+      VehicleReviewState.underReview => ('Under review', const Color(0xFF85551C)),
+      VehicleReviewState.needsChanges => ('Needs changes', Colors.red),
+      VehicleReviewState.notSubmitted => ('Not submitted', const Color(0xFF85551C)),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _heading('My Vehicle', 'The vehicle you deliver with.'),
+        const SizedBox(height: 24),
+        if (record.review == VehicleReviewState.needsChanges)
+          _notice(record.reviewMessage ?? 'SauriMart asked you to update your vehicle details.')
+        else if (record.review == VehicleReviewState.verified)
+          _notice('Your vehicle is verified.', positive: true)
+        else
+          _notice('Submitted. SauriMart reviews it with your identity documents.'),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: riderBorder),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 90,
+                      height: 80,
+                      color: const Color(0xFFFFF1E8),
+                      child: record.photoUrl != null
+                          ? Image.network(
+                              record.photoUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Icon(Icons.two_wheeler, color: riderAccent, size: 46),
+                            )
+                          : const Icon(Icons.two_wheeler, color: riderAccent, size: 46),
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(record.type, style: const TextStyle(color: Color(0xFF526581))),
+                        const SizedBox(height: 5),
+                        Text(
+                          record.model.isEmpty ? 'Vehicle' : record.model,
+                          style: const TextStyle(fontFamily: 'Boing', fontSize: 22, color: riderInk),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: riderSurface, borderRadius: BorderRadius.circular(10)),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.confirmation_number_outlined, color: riderInk),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(context.l10n.vehicleRegistrationNumber)),
+                        Flexible(
+                          child: Text(record.plate, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        const Icon(Icons.description_outlined, color: riderInk),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(context.l10n.vehicleReviewStatus)),
+                        Text(status, style: TextStyle(color: color)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: () => _openForm(),
+                icon: const Icon(Icons.edit_outlined),
+                label: Text(context.l10n.vehicleUpdateVehicle),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          context.l10n.vehicleToDeliverWithADifferent,
+          style: TextStyle(color: Color(0xFF526581), fontSize: 13),
+        ),
+      ],
+    );
+  }
 }

@@ -6,6 +6,7 @@ import '../navigation/delivery_navigation.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import 'rider_delivery_details.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -75,7 +76,7 @@ class RiderDeliveries extends StatefulWidget {
   final List<Widget> pendingBids;
   final Future<void> Function(DeliveryItem item, String action, String? pin)?
   onProgress;
-  final Future<String?> Function(String deliveryId)? loadEarnings;
+  final Future<DeliveryEarnings?> Function(String deliveryId)? loadEarnings;
   final ValueChanged<String>? onOpenActiveDelivery;
 
   @override
@@ -91,7 +92,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
     if (refresh == null) {
       showRiderNotice(
         context,
-        message: 'Delivery updates will be available when connected.',
+        message: context.l10n.deliveriesDeliveryUpdatesWillBeAvailable,
       );
       return;
     }
@@ -103,8 +104,8 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
         showRiderNotice(
           context,
           type: RiderNoticeType.error,
-          title: 'Could not refresh',
-          message: 'Could not refresh deliveries. Please try again.',
+          title: context.l10n.commonCouldNotRefresh,
+          message: context.l10n.deliveriesCouldNotRefreshDeliveriesPlease,
         );
       }
     } finally {
@@ -121,8 +122,8 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Deliveries',
+        Text(
+          context.l10n.commonDeliveries,
           style: TextStyle(
             color: _navy,
             fontSize: 30,
@@ -131,8 +132,8 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
           ),
         ),
         const SizedBox(height: 2),
-        const Text(
-          'Manage your delivery requests and history.',
+        Text(
+          context.l10n.deliveriesManageYourDeliveryRequestsAnd,
           style: TextStyle(color: _muted, fontSize: 15),
         ),
         const SizedBox(height: 22),
@@ -191,7 +192,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
           ),
           const SizedBox(height: 14),
           Text(
-            'No $statusName deliveries',
+            context.l10n.deliveriesNoDeliveries(statusName),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: _navy,
@@ -247,7 +248,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
                 }
                 Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
-                    builder: (context) => FutureBuilder<String?>(
+                    builder: (context) => FutureBuilder<DeliveryEarnings?>(
                       future: item.status == DeliveryStatus.completed
                           ? widget.loadEarnings?.call(item.id)
                           : null,
@@ -294,7 +295,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
                                 context,
                                 NavigationDestination(
                                   point: item.dropoffPoint ?? item.pickupPoint!,
-                                  label: 'All batch stops',
+                                  label: context.l10n.deliveriesAllBatchStops,
                                 ),
                                 deliveryId: item.id,
                                 pickup: item.serverStatus == 'ASSIGNED',
@@ -313,7 +314,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
                                   widget.onProgress!(item, action, pin),
                         batchPickup: item.batchId != null,
                         details: (snapshot.data != null && item.details != null)
-                            ? item.details!.withEarnings(snapshot.data)
+                            ? item.details!.withEarnings(snapshot.data!.amount, breakdown: snapshot.data!.breakdown)
                             : item.details ??
                                   DeliveryDetails(
                                     status:
@@ -338,8 +339,8 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
         ],
         if (widget.pendingBids.isNotEmpty) ...[
           const SizedBox(height: 32),
-          const Text(
-            'Pending bids',
+          Text(
+            context.l10n.deliveriesPendingBids,
             style: TextStyle(
               color: _navy,
               fontSize: 20,

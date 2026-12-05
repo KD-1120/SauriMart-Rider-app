@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/app_theme.dart';
 import '../../services/rider_services.dart';
+import '../availability/rider_availability.dart';
 import '../../services/rider_country_catalog.dart';
 import '../../services/rider_app_config.dart';
 import '../../shared/rider_feedback.dart';
@@ -16,8 +17,10 @@ import '../vehicle/rider_vehicle.dart';
 import '../reviews/rider_reviews.dart';
 import '../support/rider_support_tickets.dart';
 import 'rider_personal_information.dart';
+import 'country_change.dart';
 
 import '../onboarding/rider_launch.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -122,6 +125,14 @@ class RiderProfile extends StatelessWidget {
       );
       return;
     }
+    if (title == 'Availability & Shifts' && session != null) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => RiderAvailabilityScreen(gateway: ServerAvailabilityGateway(session!)),
+        ),
+      );
+      return;
+    }
     if (title == 'Reviews') {
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -156,6 +167,9 @@ class RiderProfile extends StatelessWidget {
           builder: (_) => RiderPersonalInformation(
             loadCountries: RiderCountryCatalog(session ?? RiderSession.instance)
                 .load,
+            countryChange: session == null
+                ? null
+                : ServerCountryChangeGateway(session!),
             information: PersonalInformation(
               firstName: name,
               email: email,
@@ -171,13 +185,13 @@ class RiderProfile extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: const Text(
-          'This feature will be available when connected to your account.',
+        content: Text(
+          context.l10n.profileThisFeatureWillBeAvailable,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+            child: Text(context.l10n.commonClose),
           ),
         ],
       ),
@@ -198,8 +212,8 @@ class RiderProfile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Profile details',
+                Text(
+                  context.l10n.profileProfileDetails,
                   style: TextStyle(
                     color: _navy,
                     fontSize: 22,
@@ -208,15 +222,15 @@ class RiderProfile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
-                  'Manage your verification and vehicle information.',
+                Text(
+                  context.l10n.profileManageYourVerificationAndVehicle,
                   style: TextStyle(color: _muted),
                 ),
                 const SizedBox(height: 18),
                 _detailOption(
                   icon: Icons.verified_user_outlined,
-                  title: 'Identity Verification',
-                  subtitle: 'Verify your personal details and ID.',
+                  title: context.l10n.profileIdentityVerification,
+                  subtitle: context.l10n.profileVerifyYourPersonalDetailsAnd,
                   status: identityVerified
                       ? 'Verified'
                       : switch (verificationStatus.toUpperCase()) {
@@ -235,8 +249,8 @@ class RiderProfile extends StatelessWidget {
                 const SizedBox(height: 10),
                 _detailOption(
                   icon: Icons.two_wheeler_outlined,
-                  title: 'Vehicle details',
-                  subtitle: 'Add and manage your delivery vehicle.',
+                  title: context.l10n.profileVehicleDetails,
+                  subtitle: context.l10n.profileAddAndManageYourDelivery,
                   status: vehicleAdded ? 'Added' : 'Not added',
                   verified: false,
                   onTap: () {
@@ -326,19 +340,19 @@ class RiderProfile extends StatelessWidget {
             children: [
               const Icon(Icons.system_update_alt, color: _orange),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'A new version is available',
+                      context.l10n.profileANewVersionIsAvailable,
                       style: TextStyle(
                         color: _navy,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
-                      'Update SauriMart Rider to get the latest improvements.',
+                      context.l10n.profileUpdateSaurimartRiderToGet,
                       style: TextStyle(color: _muted, fontSize: 12),
                     ),
                   ],
@@ -358,12 +372,12 @@ class RiderProfile extends StatelessWidget {
                     showRiderNotice(
                       context,
                       message:
-                          'Could not open the update link. Please try again.',
+                          context.l10n.profileCouldNotOpenTheUpdate,
                       type: RiderNoticeType.error,
                     );
                   }
                 },
-                child: const Text('Update'),
+                child: Text(context.l10n.profileUpdate),
               ),
             ],
           ),
@@ -426,7 +440,7 @@ class RiderProfile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Hello, $name',
+                        context.l10n.profileHello(name),
                         style: const TextStyle(
                           color: _navy,
                           fontSize: 23,
@@ -488,12 +502,12 @@ class RiderProfile extends StatelessWidget {
                         excludeFromSemantics: true,
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Refer a Friend, Earn Rewards',
+                              context.l10n.profileReferAFriendEarnRewards,
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -502,7 +516,7 @@ class RiderProfile extends StatelessWidget {
                             ),
                             SizedBox(height: 5),
                             Text(
-                              'Invite a fellow rider and earn bonuses on their deliveries.',
+                              context.l10n.profileInviteAFellowRiderAnd,
                               style: TextStyle(
                                 color: Color(0xFFD8E1EF),
                                 fontSize: 13,
@@ -526,8 +540,8 @@ class RiderProfile extends StatelessWidget {
         ),
       ],
       const SizedBox(height: 22),
-      const Text(
-        'Account',
+      Text(
+        context.l10n.profileAccount,
         style: TextStyle(
           color: _navy,
           fontSize: 23,
@@ -573,6 +587,14 @@ class RiderProfile extends StatelessWidget {
                   : 'Not set up',
               true,
             ),
+            if (session != null)
+              _row(
+                context,
+                Icons.event_available_outlined,
+                'Availability & Shifts',
+                'Set your hours and book shifts',
+                false,
+              ),
             if (appConfig.reviews)
               _row(
                 context,
@@ -613,15 +635,15 @@ class RiderProfile extends StatelessWidget {
             backgroundColor: Color(0xFFFFDCDD),
             child: Icon(Icons.logout_rounded, color: Color(0xFFD82118)),
           ),
-          title: const Text(
-            'Log Out',
+          title: Text(
+            context.l10n.profileLogOut,
             style: TextStyle(
               color: Color(0xFFD82118),
               fontWeight: FontWeight.w500,
             ),
           ),
-          subtitle: const Text(
-            'Sign out of your account',
+          subtitle: Text(
+            context.l10n.profileSignOutOfYourAccount,
             style: TextStyle(color: _muted),
           ),
           trailing: const Icon(Icons.chevron_right_rounded, color: _muted),
@@ -720,7 +742,7 @@ class RiderProfile extends StatelessWidget {
             foregroundColor: const Color(0xFF0064BA),
             padding: const EdgeInsets.symmetric(horizontal: 10),
           ),
-          child: const Text('View Details', style: TextStyle(fontSize: 12)),
+          child: Text(context.l10n.profileViewDetails, style: TextStyle(fontSize: 12)),
         );
         final narrow =
             constraints.maxWidth < 300 ||

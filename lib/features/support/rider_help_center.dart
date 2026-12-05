@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../shared/rider_feedback.dart';
+import '../../l10n/l10n.dart';
 
 enum HelpTopic { earnings, account, vehicle, deliveries }
 
@@ -79,7 +80,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
     }
     showRiderNotice(
       context,
-      message: 'Dispatch chat will be available when support is connected.',
+      message: context.l10n.helpCenterDispatchChatWillBeAvailable,
     );
   }
 
@@ -95,8 +96,8 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
       showRiderNotice(
         context,
         type: RiderNoticeType.warning,
-        title: 'Email app unavailable',
-        message: 'Could not open an email app. Email ${widget.supportEmail}.',
+        title: context.l10n.helpCenterEmailAppUnavailable,
+        message: context.l10n.helpCenterCouldNotOpenAnEmail(widget.supportEmail),
       );
     }
   }
@@ -129,8 +130,8 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RiderPageHeader(
-                title: 'Help Center',
-                subtitle: 'Find answers and get support.',
+                title: context.l10n.helpCenterHelpCenter,
+                subtitle: context.l10n.helpCenterFindAnswersAndGetSupport,
                 onBack: () => Navigator.pop(context),
               ),
               const SizedBox(height: 22),
@@ -142,12 +143,12 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                 ),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'How can we help you?',
+                            context.l10n.helpCenterHowCanWeHelpYou,
                             style: TextStyle(
                               fontFamily: 'Boing',
                               color: riderInk,
@@ -156,7 +157,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                           ),
                           SizedBox(height: 5),
                           Text(
-                            'Find answers to common questions or get support.',
+                            context.l10n.helpCenterFindAnswersToCommonQuestions,
                             style: TextStyle(color: Color(0xFF46566D)),
                           ),
                         ],
@@ -176,15 +177,15 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
               const SizedBox(height: 16),
               TextField(
                 controller: _search,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Search for a question',
+                  hintText: context.l10n.helpCenterSearchForAQuestion,
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'Browse by topic',
+              Text(
+                context.l10n.helpCenterBrowseByTopic,
                 style: TextStyle(
                   fontFamily: 'Boing',
                   color: riderInk,
@@ -208,9 +209,9 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
               const SizedBox(height: 24),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Frequently asked questions',
+                      context.l10n.helpCenterFrequentlyAskedQuestions,
                       style: TextStyle(
                         fontFamily: 'Boing',
                         color: riderInk,
@@ -224,16 +225,16 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                         _topic = null;
                         _expanded = null;
                       }),
-                      child: const Text('Clear topic'),
+                      child: Text(context.l10n.helpCenterClearTopic),
                     ),
                 ],
               ),
               const SizedBox(height: 10),
               if (visible.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    'No matching questions. Try another search or topic.',
+                    context.l10n.helpCenterNoMatchingQuestionsTryAnother,
                   ),
                 ),
               for (final faq in visible)
@@ -251,7 +252,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Row(
+                    Row(
                       children: [
                         Icon(
                           Icons.headset_mic_outlined,
@@ -264,14 +265,14 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Still need help?',
+                                context.l10n.helpCenterStillNeedHelp,
                                 style: TextStyle(
                                   fontFamily: 'Boing',
                                   color: riderInk,
                                   fontSize: 20,
                                 ),
                               ),
-                              Text('Get in touch with our support team.'),
+                              Text(context.l10n.helpCenterGetInTouchWithOur),
                             ],
                           ),
                         ),
@@ -283,7 +284,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                       child: FilledButton.icon(
                         onPressed: _chat,
                         icon: const Icon(Icons.chat_bubble_outline),
-                        label: const Text('Chat with Support'),
+                        label: Text(context.l10n.helpCenterChatWithSupport),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -296,7 +297,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                           size: 20,
                         ),
                         const SizedBox(width: 8),
-                        const Text('Or email us at '),
+                        Text(context.l10n.helpCenterOrEmailUsAt),
                         TextButton(
                           onPressed: _email,
                           child: Text(widget.supportEmail),

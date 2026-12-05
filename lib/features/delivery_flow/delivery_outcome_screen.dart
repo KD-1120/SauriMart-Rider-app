@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/app_theme.dart';
 import 'delivery_flow_widgets.dart';
 import 'delivery_job.dart';
+import '../../l10n/l10n.dart';
 
 /// What happened to the delivery the rider was on.
 enum DeliveryOutcome { delivered, reported, cancelled, reassigned }
@@ -94,7 +95,7 @@ class DeliveryOutcomeScreen extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        const Text('You earned', style: TextStyle(color: Colors.white70)),
+                        Text(context.l10n.deliveryOutcomeYouEarned, style: TextStyle(color: Colors.white70)),
                         const SizedBox(height: 4),
                         Text(
                           earnings,
@@ -115,7 +116,7 @@ class DeliveryOutcomeScreen extends StatelessWidget {
                       minimumSize: const Size.fromHeight(54),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: Text('Next stop: ${nextStop!.dropoffAddress}', overflow: TextOverflow.ellipsis),
+                    child: Text(context.l10n.deliveryOutcomeNextStop(nextStop!.dropoffAddress), overflow: TextOverflow.ellipsis),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -123,7 +124,7 @@ class DeliveryOutcomeScreen extends StatelessWidget {
                     ? TextButton(
                         onPressed: onDone,
                         style: TextButton.styleFrom(foregroundColor: riderInk, minimumSize: const Size.fromHeight(46)),
-                        child: const Text('Back to home'),
+                        child: Text(context.l10n.deliveryOutcomeBackToHome),
                       )
                     : FilledButton(
                         onPressed: onDone,
@@ -132,7 +133,7 @@ class DeliveryOutcomeScreen extends StatelessWidget {
                           minimumSize: const Size.fromHeight(54),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
-                        child: const Text('Back to home'),
+                        child: Text(context.l10n.deliveryOutcomeBackToHome),
                       ),
               ],
             ),

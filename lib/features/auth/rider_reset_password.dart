@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../../services/rider_services.dart';
 
 import '../../shared/widgets/auth_city_footer.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -45,8 +47,8 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
         await showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Password updated'),
-            content: const Text('You can now sign in with your new password.'),
+            title: Text(context.l10n.resetPasswordPasswordUpdated),
+            content: Text(context.l10n.resetPasswordYouCanNowSignIn),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -59,8 +61,8 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not reset password. Please try again.'),
+            SnackBar(
+              content: Text(context.l10n.resetPasswordCouldNotResetPasswordPlease),
             ),
           );
         }
@@ -72,9 +74,9 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Password reset unavailable'),
-        content: const Text(
-          'This is a preview. Your password has not been changed.',
+        title: Text(context.l10n.resetPasswordPasswordResetUnavailable),
+        content: Text(
+          context.l10n.resetPasswordThisIsAPreviewYour,
         ),
         actions: [
           TextButton(
@@ -137,21 +139,9 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                           padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                           child: Column(
                             children: [
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: IconButton(
-                                  tooltip: 'Back',
-                                  onPressed: () => Navigator.maybePop(context),
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: _navy,
-                                    minimumSize: const Size.square(46),
-                                    side: const BorderSide(
-                                      color: Color(0xFFDCE4EE),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.arrow_back_rounded),
-                                ),
+                              RiderHeaderControls(
+                                horizontalInset: 24,
+                                onBack: () => Navigator.maybePop(context),
                               ),
                               const SizedBox(height: 24),
                               Image.asset(
@@ -163,8 +153,8 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                               ),
                               Semantics(
                                 header: true,
-                                child: const Text(
-                                  'New Password',
+                                child: Text(
+                                  context.l10n.resetPasswordNewPassword,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: _navy,
@@ -176,8 +166,8 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                                 ),
                               ),
                               const SizedBox(height: 14),
-                              const Text(
-                                'Choose a new password for your account.',
+                              Text(
+                                context.l10n.resetPasswordChooseANewPasswordFor,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: Color(0xFF526077),
@@ -256,7 +246,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                                   color: const Color(0xFFF8F3EF),
                                   borderRadius: BorderRadius.circular(16),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Icon(
@@ -270,7 +260,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Password must:',
+                                            context.l10n.resetPasswordPasswordMust,
                                             style: TextStyle(
                                               color: _navy,
                                               fontWeight: FontWeight.w500,
@@ -279,7 +269,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                                           ),
                                           SizedBox(height: 8),
                                           Text(
-                                            '✓  Be at least 8 characters long\n✓  Include an uppercase letter (A–Z)\n✓  Include a number (0–9)',
+                                            context.l10n.resetPasswordBeAtLeast8Characters,
                                             style: TextStyle(
                                               color: _navy,
                                               height: 1.5,
@@ -309,7 +299,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  child: const Text('Reset Password'),
+                                  child: Text(context.l10n.resetPasswordResetPassword),
                                 ),
                               ),
                             ],

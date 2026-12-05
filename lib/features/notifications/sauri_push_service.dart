@@ -395,4 +395,46 @@ class SauriPushService {
       await _local.cancel(id: _activeId);
     } catch (_) {}
   }
+
+  static const _guidanceId = 7001;
+
+  /// Next turn while SauriMart Navigation guides, like the ongoing
+  /// notification Google Navigation shows: "200 m · Turn left" with the
+  /// street and arrival. Silent and updated in place.
+  Future<void> showGuidanceStep({required String title, required String body, required String chip}) async {
+    if (!supported || !Platform.isAndroid) return;
+    try {
+      await _local.show(
+        id: _guidanceId,
+        title: title,
+        body: body,
+        payload: jsonEncode({'type': 'active_delivery'}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            sauriActiveDeliveryChannelId,
+            _activeChannel.name,
+            importance: Importance.low,
+            priority: Priority.low,
+            ongoing: true,
+            autoCancel: false,
+            onlyAlertOnce: true,
+            playSound: false,
+            enableVibration: false,
+            requestPromotedOngoing: true,
+            shortCriticalText: chip,
+            category: AndroidNotificationCategory.navigation,
+          ),
+        ),
+      );
+    } catch (error) {
+      debugPrint('[Notifications] Guidance notification failed: $error');
+    }
+  }
+
+  Future<void> clearGuidanceStep() async {
+    if (!supported || !Platform.isAndroid) return;
+    try {
+      await _local.cancel(id: _guidanceId);
+    } catch (_) {}
+  }
 }

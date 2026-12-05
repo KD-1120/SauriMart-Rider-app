@@ -8,6 +8,16 @@ const riderBorder = Color(0xFFDDE3E9);
 
 final riderTheme = ThemeData(
   useMaterial3: true,
+  pageTransitionsTheme: const PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: RiderPageTransitionsBuilder(),
+      TargetPlatform.iOS: RiderPageTransitionsBuilder(),
+      TargetPlatform.linux: RiderPageTransitionsBuilder(),
+      TargetPlatform.macOS: RiderPageTransitionsBuilder(),
+      TargetPlatform.windows: RiderPageTransitionsBuilder(),
+      TargetPlatform.fuchsia: RiderPageTransitionsBuilder(),
+    },
+  ),
   shadowColor: Colors.transparent,
   fontFamily: 'Poppins',
   scaffoldBackgroundColor: riderSurface,
@@ -147,3 +157,22 @@ final riderTheme = ThemeData(
     ),
   ),
 );
+
+class RiderPageTransitionsBuilder extends PageTransitionsBuilder {
+  const RiderPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => SlideTransition(
+    position: Tween<Offset>(
+      begin: const Offset(1, 0),
+      end: Offset.zero,
+    ).chain(CurveTween(curve: Curves.easeInOut)).animate(animation),
+    child: child,
+  );
+}

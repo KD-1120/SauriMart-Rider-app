@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart' hide NavigationDestination;
 import 'package:saurimart_navigation/navigation_view.dart';
 import 'package:saurimart_navigation/saurimart_navigation.dart';
 
+import 'navigation_map_provider.dart';
 import 'navigation_remote_config.dart';
+import '../../l10n/l10n.dart';
 
 /// Practice owns its location stream. The only request it can make is a route
 /// lookup with coordinates, including when the simulated rider goes off route.
@@ -39,7 +41,7 @@ class _NavigationPracticeState extends State<NavigationPractice>
   @override
   Future<NavigationRoute> route(
     NavigationPoint origin,
-    NavigationDestination destination,
+    NavigationDestination destination, {NavigationCourse? course}
   ) async {
     if (disconnected) throw StateError('Simulated network interruption');
     return routing.route(origin, destination);
@@ -72,11 +74,8 @@ class _NavigationPracticeState extends State<NavigationPractice>
           end = trace.isEmpty
               ? _coordinates(destinationField.text)
               : trace.last.point;
-      final style = Uri.tryParse(
-        const String.fromEnvironment('NAVIGATION_STYLE_URL'),
-      );
-      if (style?.scheme != 'https' || style!.host.isEmpty) {
-        setState(() => error = 'Map style unavailable on this build.');
+      if (navigationMapProvider == null) {
+        setState(() => error = 'Navigation map unavailable on this build.');
         return;
       }
       setState(() {
@@ -84,7 +83,7 @@ class _NavigationPracticeState extends State<NavigationPractice>
         first = _position(origin, 0);
         destination = NavigationDestination(
           point: end,
-          label: 'Practice destination',
+          label: context.l10n.navigationPracticePracticeDestination,
         );
       });
       timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
@@ -177,36 +176,36 @@ class _NavigationPracticeState extends State<NavigationPractice>
   Widget build(BuildContext context) {
     if (destination == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Practice navigation')),
+        appBar: AppBar(title: Text(context.l10n.navigationPracticePracticeNavigation)),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             TextField(
               controller: originField,
-              decoration: const InputDecoration(
-                labelText: 'Starting coordinates',
-                hintText: 'Latitude, longitude',
+              decoration: InputDecoration(
+                labelText: context.l10n.navigationPracticeStartingCoordinates,
+                hintText: context.l10n.navigationPracticeLatitudeLongitude,
               ),
             ),
             TextField(
               controller: destinationField,
-              decoration: const InputDecoration(
-                labelText: 'Destination coordinates',
-                hintText: 'Latitude, longitude',
+              decoration: InputDecoration(
+                labelText: context.l10n.navigationPracticeDestinationCoordinates,
+                hintText: context.l10n.navigationPracticeLatitudeLongitude,
               ),
             ),
             TextField(
               controller: traceField,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Recorded trace (optional JSON)',
+              decoration: InputDecoration(
+                labelText: context.l10n.navigationPracticeRecordedTraceOptionalJson,
                 hintText: 'Array of {ms, lat, lng, accuracyM} samples',
               ),
             ),
             if (error != null) Text(error!),
             FilledButton(
               onPressed: _begin,
-              child: const Text('Preview practice route'),
+              child: Text(context.l10n.navigationPracticePreviewPracticeRoute),
             ),
           ],
         ),
@@ -220,7 +219,8 @@ class _NavigationPracticeState extends State<NavigationPractice>
             destination: destination!,
             initialFix: first,
             fixes: fixes.stream,
-            style: const String.fromEnvironment('NAVIGATION_STYLE_URL'),
+            style: navigationStyleUrl,
+            mapBuilder: navigationMapBuilder,
             onSessionChanged: _session,
           ),
         ),
@@ -243,15 +243,15 @@ class _NavigationPracticeState extends State<NavigationPractice>
                 ),
                 TextButton(
                   onPressed: () => deviationTicks = 4,
-                  child: const Text('Deviate'),
+                  child: Text(context.l10n.navigationPracticeDeviate),
                 ),
                 FilterChip(
-                  label: const Text('Weak GPS'),
+                  label: Text(context.l10n.navigationPracticeWeakGps),
                   selected: weak,
                   onSelected: (v) => setState(() => weak = v),
                 ),
                 FilterChip(
-                  label: const Text('Network loss'),
+                  label: Text(context.l10n.navigationPracticeNetworkLoss),
                   selected: disconnected,
                   onSelected: (v) => setState(() => disconnected = v),
                 ),

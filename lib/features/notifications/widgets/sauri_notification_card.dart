@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/app_theme.dart';
 import '../sauri_notification.dart';
+import '../../../l10n/l10n.dart';
 
 const sauriMuted = Color(0xFF526581);
 
@@ -113,7 +114,7 @@ class SauriNotificationCard extends StatelessWidget {
                       ),
                       if (expired) ...[
                         const SizedBox(height: 8),
-                        const _Chip(label: 'Expired'),
+                        _Chip(label: context.l10n.sauriNotificationCardExpired),
                       ],
                     ],
                   ),

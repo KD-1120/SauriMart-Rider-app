@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import 'delivery_job.dart';
+import '../../l10n/l10n.dart';
 
 const flowMuted = Color(0xFF526581);
 
@@ -145,7 +146,7 @@ class StageTimeline extends StatelessWidget {
     };
     const labels = ['Go to store', 'Collect', 'Go to customer', 'Handover'];
     return Semantics(
-      label: 'Step ${step.clamp(0, 3) + 1} of 4: ${labels[step.clamp(0, 3)]}',
+      label: context.l10n.deliveryFlowWidgetsStepOf4(step.clamp(0, 3) + 1, labels[step.clamp(0, 3)]),
       excludeSemantics: true,
       child: Row(
         children: [

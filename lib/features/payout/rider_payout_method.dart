@@ -8,11 +8,16 @@ import '../../shared/widgets/rider_dropdown.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../services/rider_services.dart';
 import 'payout_models.dart';
+import '../../l10n/l10n.dart';
 
 const _muted = Color(0xFF526581);
 
-enum _Step { overview, form, confirmation, otp, success }
+enum _Step { overview, form, submitted }
 
+/// Payout method setup. The rider enters the account and the holder's name,
+/// and the details go to delivery-service for review. There is no account
+/// lookup or provider confirmation: SauriMart pays out from its ledger
+/// through the main SauriMart API.
 class RiderPayoutMethod extends StatefulWidget {
   const RiderPayoutMethod({
     super.key,
@@ -26,7 +31,11 @@ class RiderPayoutMethod extends StatefulWidget {
   });
   final PayoutMethod? initialMethod;
   final bool hasExistingMethod;
+
+  /// Defaults to delivery-service when signed in.
   final PayoutGateway? gateway;
+
+  /// Called when the service reports an approved, active method.
   final ValueChanged<PayoutMethod>? onSaved;
   final int? minimumPesewas;
   final VoidCallback? onManualReview;
@@ -39,62 +48,74 @@ class RiderPayoutMethod extends StatefulWidget {
 class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
   _Step _step = _Step.overview;
   PayoutType _type = PayoutType.mobileMoney;
-  String? _provider;
-  String? _bankCode, _bankListError;
-  bool _banksLoading = false;
-  List<RiderDropdownOption<String>> _banks = [];
+  String? _code, _institution, _listError;
+  bool _listLoading = false;
+  final _lists = <PayoutType, List<PayoutInstitution>>{};
   final _number = TextEditingController();
   final _bank = TextEditingController();
-  final _otp = TextEditingController();
+  final _name = TextEditingController();
   PayoutMethod? _method;
-  PayoutAccountMatch? _account;
-  PayoutChallenge? _challenge;
+  PayoutReview? _review;
   bool _busy = false;
   String? _error;
+
+  late final PayoutGateway? _gateway = widget.gateway ??
+      (RiderSession.instance.signedIn ? ServerPayoutGateway(RiderSession.instance) : null);
+
+  static const _fallbackNetworks = ['MTN MoMo', 'Telecel Cash', 'AT Money'];
 
   @override
   void initState() {
     super.initState();
     _method = widget.initialMethod;
     if (widget.country == 'NG') _type = PayoutType.bank;
+    _loadStatus();
   }
 
   @override
   void dispose() {
     _number.dispose();
     _bank.dispose();
-    _otp.dispose();
+    _name.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadStatus() async {
+    final gateway = _gateway;
+    if (gateway == null) return;
+    try {
+      final status = await gateway.status();
+      if (!mounted) return;
+      setState(() {
+        _review = status.review;
+        if (status.method != null) _method = status.method;
+      });
+      final method = status.method;
+      if (method != null) widget.onSaved?.call(method);
+    } catch (_) {
+      // The overview still shows what the app already knows.
+    }
   }
 
   String get _digits => _number.text.replaceAll(RegExp(r'\D'), '');
   String get _ghanaNumber {
     final digits = _digits;
-    if (digits.startsWith('233') && digits.length == 12) {
-      return digits.substring(3);
-    }
-    if (digits.startsWith('0') && digits.length == 10) {
-      return digits.substring(1);
-    }
+    if (digits.startsWith('233') && digits.length == 12) return digits.substring(3);
+    if (digits.startsWith('0') && digits.length == 10) return digits.substring(1);
     return digits;
   }
 
-  bool get _validForm => _type == PayoutType.mobileMoney
-      ? _provider != null &&
-            _ghanaNumber.length == 9 &&
-            !_ghanaNumber.startsWith('0')
-      : _bank.text.trim().isNotEmpty &&
-            (!RiderSession.instance.signedIn || _bankCode != null) &&
-            (widget.country == 'NG'
-                ? _digits.length == 10
-                : _digits.length >= 6 && _digits.length <= 34);
-  bool get _validOtp {
-    final code = _otp.text.trim();
-    final length = _challenge?.codeLength;
-    return RegExp(r'^\d+$').hasMatch(code) &&
-        (length == null
-            ? code.isNotEmpty && code.length <= 12
-            : code.length == length);
+  List<PayoutInstitution>? get _options => _lists[_type];
+
+  bool get _validForm {
+    final named = _name.text.trim().length >= 2;
+    final chosen = _gateway == null
+        ? (_type == PayoutType.mobileMoney ? _institution != null : _bank.text.trim().isNotEmpty)
+        : _code != null;
+    final number = _type == PayoutType.mobileMoney
+        ? _ghanaNumber.length == 9 && !_ghanaNumber.startsWith('0')
+        : (widget.country == 'NG' ? _digits.length == 10 : _digits.length >= 6 && _digits.length <= 34);
+    return named && chosen && number;
   }
 
   String get _minimum {
@@ -107,57 +128,45 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
     setState(() {
       _step = _Step.form;
       _type = widget.country == 'NG' ? PayoutType.bank : PayoutType.mobileMoney;
-      _provider = null;
-      _number.clear();
-      _bank.clear();
-      _bankCode = null;
-      _error = null;
-      _account = null;
-      _challenge = null;
-      _otp.clear();
+      _clearForm();
     });
-    if (RiderSession.instance.signedIn) _loadBanks();
+    _loadList();
   }
 
-  Future<void> _loadBanks() async {
+  void _clearForm() {
+    _code = null;
+    _institution = null;
+    _number.clear();
+    _bank.clear();
+    _error = null;
+  }
+
+  Future<void> _loadList() async {
+    final gateway = _gateway, type = _type;
+    if (gateway == null || _lists.containsKey(type)) return;
     setState(() {
-      _banksLoading = true;
-      _bankListError = null;
+      _listLoading = true;
+      _listError = null;
     });
     try {
-      final response = await RiderSession.instance.get(
-        '/rider/payout-banks?account_type=bank',
-      );
-      final rows = (response as Map)['banks'] as List;
-      final options = <RiderDropdownOption<String>>[];
-      final seen = <String>{};
-      for (final row in rows) {
-        if (row is! Map) continue;
-        final code = row['code']?.toString().trim() ?? '';
-        final name = row['name']?.toString().trim() ?? '';
-        if (code.isNotEmpty && name.isNotEmpty && seen.add(code)) {
-          options.add(RiderDropdownOption(value: code, label: name));
+      final list = await gateway.institutions(type);
+      if (!mounted) return;
+      setState(() {
+        _lists[type] = list;
+        if (list.isEmpty && _type == type) {
+          _listError = type == PayoutType.bank
+              ? 'No banks are currently available. Please try again.'
+              : 'No Mobile Money networks are currently available. Please try again.';
         }
-      }
-      options.sort((a, b) => a.label.compareTo(b.label));
-      if (mounted) {
-        setState(() {
-          _banks = options;
-          if (options.isEmpty) {
-            _bankListError =
-                'No banks are currently available. Please try again.';
-          }
-        });
-      }
+      });
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => _bankListError =
-              'Couldn’t load banks. Check your connection and try again.',
-        );
+      if (mounted && _type == type) {
+        setState(() => _listError = type == PayoutType.bank
+            ? 'Couldn’t load banks. Check your connection and try again.'
+            : 'Couldn’t load Mobile Money networks. Check your connection and try again.');
       }
     } finally {
-      if (mounted) setState(() => _banksLoading = false);
+      if (mounted) setState(() => _listLoading = false);
     }
   }
 
@@ -166,41 +175,21 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
     FocusScope.of(context).unfocus();
     switch (_step) {
       case _Step.overview:
-      case _Step.success:
+      case _Step.submitted:
         Navigator.of(context).pop(_method);
-        break;
       case _Step.form:
         setState(() {
           _step = _Step.overview;
-          _number.clear();
-          _bank.clear();
-          _provider = null;
-          _error = null;
+          _clearForm();
         });
-        break;
-      case _Step.confirmation:
-        setState(() {
-          _step = _Step.form;
-          _error = null;
-        });
-        break;
-      case _Step.otp:
-        setState(() {
-          _step = _Step.confirmation;
-          _otp.clear();
-          _error = null;
-        });
-        break;
     }
   }
 
-  Future<void> _lookup() async {
+  Future<void> _submit() async {
     if (!_validForm || _busy) return;
-    final gateway = widget.gateway;
+    final gateway = _gateway;
     if (gateway == null) {
-      setState(
-        () => _error = 'Account confirmation is not available until the payment service is connected.',
-      );
+      setState(() => _error = 'Sign in to save your payout details.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -209,152 +198,26 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
       _error = null;
     });
     try {
-      final match = await gateway.lookupAccount(
-        PayoutDraft(
-          type: _type,
-          institution: _type == PayoutType.mobileMoney
-              ? _provider!
-              : _bank.text.trim(),
-          accountNumber: _type == PayoutType.mobileMoney
-              ? '+233$_ghanaNumber'
-              : _digits,
-          bankCode: _type == PayoutType.bank ? _bankCode : null,
-        ),
-      );
+      final review = await gateway.submit(PayoutSubmission(
+        type: _type,
+        institution: _institution!,
+        institutionCode: _code!,
+        accountNumber: _type == PayoutType.mobileMoney ? '+233$_ghanaNumber' : _digits,
+        accountName: _name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
+      ));
       if (!mounted) return;
-      if (match.holderName.trim().isEmpty ||
-          match.token.isEmpty ||
-          displayMaskedPayoutAccount(match.maskedAccount) !=
-              maskPayoutAccount(_digits)) {
-        setState(
-          () => _error = 'We could not confirm this account. Check the details and try again.',
-        );
-        return;
-      }
       setState(() {
-        _account = PayoutAccountMatch(
-          holderName: match.holderName.trim(),
-          maskedAccount: displayMaskedPayoutAccount(match.maskedAccount),
-          token: match.token,
-        );
-        _step = _Step.confirmation;
+        _review = review;
+        _step = _Step.submitted;
       });
-    } catch (_) {
+    } on RiderApiException catch (error) {
       if (mounted) {
-        setState(
-          () => _error = 'We could not confirm this account. Check the details and try again.',
-        );
+        setState(() => _error = error.statusCode == 429
+            ? 'Too many changes in a short time. Please try again later.'
+            : 'Could not save your payout details. Check them and try again.');
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _requestOtp() async {
-    if (_busy || _account == null || widget.gateway == null) return;
-    final gateway = widget.gateway;
-    if (gateway is! PayoutConfirmationGateway) {
-      setState(
-        () => _error = 'Account confirmation is not available until the payment service is connected.',
-      );
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final result = await gateway.confirmAccount(_account!);
-      if (!mounted) return;
-      if (result.type != _type ||
-          result.holderName.trim().toLowerCase() !=
-              _account!.holderName.trim().toLowerCase() ||
-          displayMaskedPayoutAccount(result.maskedAccount) !=
-              displayMaskedPayoutAccount(_account!.maskedAccount) ||
-          result.institution.trim().isEmpty) {
-        setState(
-          () => _error =
-              'We could not confirm the saved account. Please try again.',
-        );
-        return;
-      }
-      final method = PayoutMethod(
-        type: result.type,
-        institution: result.institution,
-        maskedAccount: displayMaskedPayoutAccount(result.maskedAccount),
-        holderName: result.holderName,
-      );
-      _number.clear();
-      _bank.clear();
-      setState(() {
-        _method = method;
-        _account = null;
-        _step = _Step.success;
-      });
-      widget.onSaved?.call(method);
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = 'Could not save the payout method. Please try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _verify() async {
-    if (!_validOtp || _busy || _challenge == null || widget.gateway == null) {
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final result = await widget.gateway!.verifyOtp(
-        _challenge!,
-        _otp.text.trim(),
-      );
-      if (!mounted) return;
-      if (result.type != _type ||
-          result.holderName.trim().toLowerCase() !=
-              _account?.holderName.trim().toLowerCase() ||
-          displayMaskedPayoutAccount(result.maskedAccount) !=
-              displayMaskedPayoutAccount(_account?.maskedAccount) ||
-          result.institution.trim().isEmpty ||
-          result.holderName.trim().isEmpty ||
-          displayMaskedPayoutAccount(result.maskedAccount) == 'Not added') {
-        setState(
-          () => _error =
-              'We could not confirm the saved account. Please try again.',
-        );
-        return;
-      }
-      final method = PayoutMethod(
-        type: result.type,
-        institution: result.institution,
-        maskedAccount: displayMaskedPayoutAccount(result.maskedAccount),
-        holderName: result.holderName,
-      );
-      _number.clear();
-      _bank.clear();
-      _otp.clear();
-      setState(() {
-        _method = method;
-        _step = _Step.success;
-        _challenge = null;
-        _account = null;
-      });
-      widget.onSaved?.call(method);
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error =
-              'The code could not be verified. Check it and try again.',
-        );
-      }
+      if (mounted) setState(() => _error = 'Could not save your payout details. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -362,8 +225,7 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
 
   @override
   Widget build(BuildContext context) {
-    final canPop =
-        !_busy && (_step == _Step.overview || _step == _Step.success);
+    final canPop = !_busy && _step != _Step.form;
     return PopScope<PayoutMethod>(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -386,38 +248,26 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _step == _Step.overview
-                              ? 'Payout Method'
-                              : _step == _Step.confirmation
-                              ? 'Confirm Account'
-                              : _step == _Step.otp
-                              ? 'Verify Payout Method'
-                              : _step == _Step.success
-                              ? 'Payout Method Ready'
-                              : 'Payout Setup',
-                          style: const TextStyle(
-                            color: riderInk,
-                            fontFamily: 'Boing',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 25,
-                          ),
+                          switch (_step) {
+                            _Step.overview => 'Payout Method',
+                            _Step.form => 'Payout Setup',
+                            _Step.submitted => 'Details Submitted',
+                          },
+                          style: const TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 25),
                         ),
                         if (_step == _Step.form)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(top: 5),
-                            child: Text(
-                              'Choose how you’d like to receive your earnings.',
-                              style: TextStyle(color: _muted, fontSize: 14),
-                            ),
+                            child: Text(context.l10n.payoutMethodChooseHowYouDLike, style: TextStyle(color: _muted, fontSize: 14)),
                           ),
                       ],
                     ),
                     const SizedBox(height: 24),
-                    if (_step == _Step.overview) ..._overview(),
-                    if (_step == _Step.form) ..._form(),
-                    if (_step == _Step.confirmation) ..._confirmation(),
-                    if (_step == _Step.otp) ..._verification(),
-                    if (_step == _Step.success) ..._success(),
+                    ...switch (_step) {
+                      _Step.overview => _overview(),
+                      _Step.form => _form(),
+                      _Step.submitted => _submitted(),
+                    },
                   ],
                 ),
               ),
@@ -429,29 +279,26 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
   }
 
   Widget _notice() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF8F3EF),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.info_outline_rounded, color: riderAccentText),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            widget.country == 'NG' && widget.minimumPesewas == null
-                ? 'Payouts to your saved method begin when your balance reaches the minimum for your account.'
-                : 'Minimum automatic payout is $_minimum. Payouts to your saved method begin when your balance reaches the minimum.',
-            style: const TextStyle(color: riderInk, fontSize: 13, height: 1.4),
-          ),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: const Color(0xFFF8F3EF), borderRadius: BorderRadius.circular(14)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.info_outline_rounded, color: riderAccentText),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                widget.country == 'NG' && widget.minimumPesewas == null
+                    ? 'Payouts to your saved method begin when your balance reaches the minimum for your account.'
+                    : 'Minimum automatic payout is $_minimum. Payouts to your saved method begin when your balance reaches the minimum.',
+                style: const TextStyle(color: riderInk, fontSize: 13, height: 1.4),
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
-  Widget _primary(String label, VoidCallback? onPressed, {IconData? icon}) =>
-      SizedBox(
+      );
+
+  Widget _primary(String label, VoidCallback? onPressed, {IconData? icon}) => SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
           onPressed: onPressed,
@@ -460,88 +307,120 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
           label: Text(label),
         ),
       );
+
+  Widget _outlined(String label, VoidCallback onPressed) => SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            foregroundColor: riderInk,
+            side: const BorderSide(color: riderInk),
+          ),
+          icon: const Icon(Icons.edit_outlined),
+          label: Text(label),
+        ),
+      );
+
   Widget _errorText() => _error == null
       ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: RiderInlineNotice(message: _error!),
-        );
-  Widget _image(String path, double height) => Image.asset(
-    path,
-    height: height,
-    fit: BoxFit.contain,
-    excludeFromSemantics: true,
-  );
+      : Padding(padding: const EdgeInsets.only(top: 12), child: RiderInlineNotice(message: _error!));
+
+  /// The latest submission, while it is waiting or after it was refused.
+  List<Widget> _reviewCard() {
+    final review = _review;
+    if (review == null) return const [];
+    final (IconData icon, Color color, String title, String body) = switch (review.status) {
+      PayoutReviewStatus.pending => (
+          Icons.hourglass_top_rounded,
+          riderAccentText,
+          'Under review',
+          '${review.label}. SauriMart is checking these details. ${_method == null ? 'Payouts start once they are approved.' : 'Your current method stays active until then.'}',
+        ),
+      PayoutReviewStatus.rejected => (
+          Icons.error_outline_rounded,
+          const Color(0xFFB3261E),
+          'Not approved',
+          '${review.label}. ${review.reason ?? 'Please check the details and submit them again.'}',
+        ),
+      _ => (Icons.check_circle_outline, const Color(0xFF168541), '', ''),
+    };
+    if (title.isEmpty) return const [];
+    return [
+      Container(
+        key: const Key('payout-review'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: riderBorder),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(body, style: const TextStyle(color: riderInk, fontSize: 13, height: 1.4)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+    ];
+  }
 
   List<Widget> _overview() {
-    if (_method == null && widget.hasExistingMethod) {
+    final method = _method;
+    final pending = _review?.status == PayoutReviewStatus.pending;
+    if (method == null && widget.hasExistingMethod) {
       return [
-        const Text(
-          'Payout method configured',
-          style: TextStyle(
-            color: riderInk,
-            fontFamily: 'Boing',
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
-        ),
+        Text(context.l10n.payoutMethodPayoutMethodConfigured,
+            style: TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 20)),
         const SizedBox(height: 10),
-        const Text(
-          'Account details are unavailable. Refresh your account to view them.',
-          style: TextStyle(color: _muted),
-        ),
+        Text(context.l10n.payoutMethodAccountDetailsAreUnavailableRefresh, style: TextStyle(color: _muted)),
         const SizedBox(height: 18),
+        ..._reviewCard(),
         _notice(),
         const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _start,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              foregroundColor: riderInk,
-              side: const BorderSide(color: riderInk),
-            ),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Change Payout Method'),
-          ),
-        ),
+        _outlined('Change Payout Method', _start),
       ];
     }
-    if (_method == null) {
+    if (method == null) {
       return [
-        const SizedBox(height: 30),
-        _image('assets/brand/payout-empty.webp', 210),
-        const SizedBox(height: 18),
-        const Text(
-          'No payout method set up yet',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: riderInk,
-            fontFamily: 'Boing',
-            fontWeight: FontWeight.w700,
-            fontSize: 23,
+        if (!pending) ...[
+          const SizedBox(height: 30),
+          Image.asset('assets/brand/payout-empty.webp', height: 210, fit: BoxFit.contain, excludeFromSemantics: true),
+          const SizedBox(height: 18),
+          Text(context.l10n.payoutMethodNoPayoutMethodSetUp,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 23)),
+          const SizedBox(height: 10),
+          Text(
+            widget.country == 'NG'
+                ? 'Set up a bank account to receive your earnings.'
+                : 'Set up Mobile Money or a bank account to receive your earnings.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _muted, fontSize: 15, height: 1.4),
           ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          widget.country == 'NG'
-              ? 'Set up a bank account to receive your earnings.'
-              : 'Set up Mobile Money or a bank account to receive your earnings.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: _muted, fontSize: 15, height: 1.4),
-        ),
-        const SizedBox(height: 26),
-        _primary(
-          'Set Up Payout Method',
-          _start,
-          icon: Icons.add_circle_outline_rounded,
-        ),
+          const SizedBox(height: 26),
+        ],
+        ..._reviewCard(),
+        if (pending)
+          _outlined('Change Details', _start)
+        else
+          _primary('Set Up Payout Method', _start, icon: Icons.add_circle_outline_rounded),
         const SizedBox(height: 22),
         _notice(),
       ];
     }
-    final method = _method!;
     return [
       Container(
         padding: const EdgeInsets.all(18),
@@ -555,14 +434,9 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
             Container(
               width: 52,
               height: 52,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF0F6),
-                borderRadius: BorderRadius.circular(12),
-              ),
+              decoration: BoxDecoration(color: const Color(0xFFEAF0F6), borderRadius: BorderRadius.circular(12)),
               child: Icon(
-                method.type == PayoutType.mobileMoney
-                    ? Icons.phone_android_rounded
-                    : Icons.account_balance_outlined,
+                method.type == PayoutType.mobileMoney ? Icons.phone_android_rounded : Icons.account_balance_outlined,
                 color: riderInk,
               ),
             ),
@@ -571,55 +445,23 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    method.type == PayoutType.mobileMoney
-                        ? 'Mobile Money'
-                        : 'Bank Account',
-                    style: const TextStyle(
-                      color: riderInk,
-                      fontFamily: 'Boing',
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
-                    ),
-                  ),
-                  Text(
-                    method.institution,
-                    style: const TextStyle(color: _muted),
-                  ),
-                  Text(
-                    displayMaskedPayoutAccount(method.maskedAccount),
-                    style: const TextStyle(
-                      color: riderInk,
-                      fontFamily: 'Boing',
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  Text(method.type == PayoutType.mobileMoney ? 'Mobile Money' : 'Bank Account',
+                      style: const TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 18)),
+                  Text(method.institution, style: const TextStyle(color: _muted)),
+                  Text(displayMaskedPayoutAccount(method.maskedAccount),
+                      style: const TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700)),
                 ],
               ),
             ),
-            const Text(
-              'Active',
-              style: TextStyle(color: Color(0xFF168541), fontSize: 12),
-            ),
+            Text(context.l10n.payoutMethodActive, style: TextStyle(color: Color(0xFF168541), fontSize: 12)),
           ],
         ),
       ),
       const SizedBox(height: 18),
+      ..._reviewCard(),
       _notice(),
       const SizedBox(height: 24),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: _start,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            foregroundColor: riderInk,
-            side: const BorderSide(color: riderInk),
-          ),
-          icon: const Icon(Icons.edit_outlined),
-          label: const Text('Change Payout Method'),
-        ),
-      ),
+      _outlined('Change Payout Method', _start),
     ];
   }
 
@@ -627,11 +469,10 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
     if (_busy || type == _type) return;
     setState(() {
       _type = type;
-      _number.clear();
-      _provider = null;
-      _bank.clear();
-      _error = null;
+      _clearForm();
+      _listError = null;
     });
+    _loadList();
   }
 
   Widget _methodChoice(PayoutType type, String label, IconData icon) {
@@ -651,40 +492,21 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: selected ? riderAccent : riderBorder,
-                  width: selected ? 1.5 : 1,
-                ),
+                border: Border.all(color: selected ? riderAccent : riderBorder, width: selected ? 1.5 : 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        icon,
-                        color: selected ? riderAccent : riderInk,
-                        size: 23,
-                      ),
+                      Icon(icon, color: selected ? riderAccent : riderInk, size: 23),
                       const Spacer(),
-                      Icon(
-                        selected
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
-                        color: selected ? riderAccent : const Color(0xFFAAB7C5),
-                        size: 19,
-                      ),
+                      Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                          color: selected ? riderAccent : const Color(0xFFAAB7C5), size: 19),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: riderInk,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                  Text(label, style: const TextStyle(color: riderInk, fontSize: 13, fontWeight: FontWeight.w500)),
                 ],
               ),
             ),
@@ -695,330 +517,214 @@ class _RiderPayoutMethodState extends State<RiderPayoutMethod> {
   }
 
   Widget _fieldLabel(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        color: riderInk,
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-      ),
-    ),
-  );
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text, style: const TextStyle(color: riderInk, fontSize: 13, fontWeight: FontWeight.w500)),
+      );
 
-  List<Widget> _form() => [
-    if (widget.gateway == null && widget.onManualReview != null) ...[
-      TextButton.icon(
-        onPressed: widget.onManualReview,
-        icon: const Icon(Icons.support_agent),
-        label: const Text('Contact support'),
-      ),
-      const SizedBox(height: 16),
-    ],
-    const Text(
-      'Choose a payout method',
-      style: TextStyle(
-        color: riderInk,
-        fontFamily: 'Boing',
-        fontWeight: FontWeight.w700,
-        fontSize: 20,
-      ),
-    ),
-    const SizedBox(height: 6),
-    const Text(
-      'Select where you want your earnings sent.',
-      style: TextStyle(color: _muted, fontSize: 13),
-    ),
-    const SizedBox(height: 16),
-    Row(
-      children: [
-        if (widget.country != 'NG')
-          _methodChoice(
-            PayoutType.mobileMoney,
-            'Mobile Money',
-            Icons.phone_android_rounded,
-          ),
-        if (widget.country != 'NG') const SizedBox(width: 12),
-        _methodChoice(PayoutType.bank, 'Bank', Icons.account_balance_outlined),
-      ],
-    ),
-    const SizedBox(height: 28),
-    Text(
-      _type == PayoutType.mobileMoney ? 'Mobile Money details' : 'Bank details',
-      style: const TextStyle(
-        color: riderInk,
-        fontFamily: 'Boing',
-        fontWeight: FontWeight.w700,
-        fontSize: 20,
-      ),
-    ),
-    const SizedBox(height: 18),
-    if (_type == PayoutType.mobileMoney) ...[
-      _fieldLabel('Mobile Money provider'),
-      Semantics(
-        label: 'Mobile Money provider',
+  Widget _institutionPicker() {
+    final mobile = _type == PayoutType.mobileMoney;
+    final label = mobile ? 'Mobile Money provider' : 'Bank name';
+    final icon = mobile ? Icons.phone_android_rounded : Icons.account_balance_outlined;
+    if (_gateway == null) {
+      // Signed out (previews): the form still shows; saving needs a session.
+      if (!mobile) {
+        return TextField(
+          key: const Key('payout-bank'),
+          controller: _bank,
+          enabled: !_busy,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(hintText: context.l10n.payoutMethodEnterYourBankName, prefixIcon: Icon(icon, color: riderInk)),
+          onChanged: (_) => setState(() => _error = null),
+        );
+      }
+      return Semantics(
+        label: label,
         child: RiderDropdown<String>(
-          value: _provider,
-          label: 'Mobile Money provider',
-          hint: 'Select a provider',
-          icon: Icons.phone_android_rounded,
-          options: const [
-            RiderDropdownOption(value: 'MTN MoMo', label: 'MTN MoMo'),
-            RiderDropdownOption(value: 'Telecel Cash', label: 'Telecel Cash'),
-            RiderDropdownOption(value: 'AT Money', label: 'AT Money'),
-          ],
-          onChanged: _busy
-              ? null
-              : (value) => setState(() {
-                  _provider = value;
-                  _error = null;
-                }),
+          value: _institution,
+          label: label,
+          hint: context.l10n.payoutMethodSelectAProvider,
+          icon: icon,
+          options: [for (final n in _fallbackNetworks) RiderDropdownOption(value: n, label: n)],
+          onChanged: _busy ? null : (value) => setState(() {
+            _institution = value;
+            _error = null;
+          }),
         ),
-      ),
-    ] else ...[
-      _fieldLabel('Bank name'),
-      if (RiderSession.instance.signedIn) ...[
-        RiderDropdown<String>(
-          value: _bankCode,
-          label: 'Bank name',
-          hint: _banksLoading ? 'Loading banks...' : 'Select a bank',
-          icon: Icons.account_balance_outlined,
-          options: _banks,
-          onChanged: _busy || _banksLoading || _banks.isEmpty
-              ? null
-              : (value) {
-                  if (value == null) return;
-                  final bank = _banks.firstWhere(
-                    (entry) => entry.value == value,
-                  );
-                  setState(() {
-                    _bankCode = value;
-                    _bank.text = bank.label;
-                    _error = null;
-                  });
-                },
+      );
+    }
+    final options = _options ?? const <PayoutInstitution>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          label: label,
+          child: RiderDropdown<String>(
+            value: _code,
+            label: label,
+            hint: _listLoading ? 'Loading…' : (mobile ? 'Select a provider' : 'Select a bank'),
+            icon: icon,
+            options: [for (final o in options) RiderDropdownOption(value: o.code, label: o.name)],
+            onChanged: _busy || _listLoading || options.isEmpty
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _code = value;
+                      _institution = options.firstWhere((o) => o.code == value).name;
+                      _error = null;
+                    });
+                  },
+          ),
         ),
-        if (_bankListError != null) ...[
+        if (_listError != null) ...[
           const SizedBox(height: 8),
-          RiderInlineNotice(message: _bankListError!),
+          RiderInlineNotice(message: _listError!),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed: _banksLoading ? null : _loadBanks,
-              child: const Text('Retry'),
+              onPressed: _listLoading
+                  ? null
+                  : () {
+                      _lists.remove(_type);
+                      _loadList();
+                    },
+              child: Text(context.l10n.commonRetry),
             ),
           ),
         ],
-      ] else
-        Semantics(
-          label: 'Bank name',
-          child: TextField(
-            key: const Key('payout-bank'),
-            controller: _bank,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              hintText: 'Enter your bank name',
-              prefixIcon: Icon(Icons.account_balance_outlined, color: riderInk),
-            ),
-            onChanged: (_) => setState(() => _error = null),
-          ),
-        ),
-    ],
-    const SizedBox(height: 18),
-    _fieldLabel(
-      _type == PayoutType.mobileMoney
-          ? 'Mobile Money number'
-          : 'Account number',
-    ),
-    Semantics(
-      label: _type == PayoutType.mobileMoney
-          ? 'Mobile Money number'
-          : 'Account number',
-      child: TextField(
-        key: const Key('payout-number'),
-        controller: _number,
-        enabled: !_busy,
-        keyboardType: TextInputType.number,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(
-            _type == PayoutType.mobileMoney ? 12 : 34,
-          ),
-        ],
-        decoration: InputDecoration(
-          hintText: _type == PayoutType.mobileMoney
-              ? null
-              : 'Enter your account number',
-          prefixIcon: Icon(
-            _type == PayoutType.mobileMoney
-                ? Icons.phone_outlined
-                : Icons.numbers_rounded,
-            color: riderInk,
-          ),
-        ),
-        onChanged: (_) => setState(() => _error = null),
-      ),
-    ),
-    const SizedBox(height: 9),
-    Text(
-      _type == PayoutType.mobileMoney
-          ? 'Use the number registered with your provider. Never enter your Mobile Money PIN.'
-          : 'Use the account number registered with your bank.',
-      style: const TextStyle(color: _muted, fontSize: 12, height: 1.5),
-    ),
-    _errorText(),
-    const SizedBox(height: 24),
-    _notice(),
-    const SizedBox(height: 22),
-    _primary(
-      _busy ? 'Checking account...' : 'Save Payout Details',
-      _validForm && !_busy ? _lookup : null,
-    ),
-  ];
+      ],
+    );
+  }
 
-  List<Widget> _confirmation() => [
-    const SizedBox(height: 12),
-    const Text(
-      'Confirm the account holder before continuing.',
-      style: TextStyle(color: _muted, fontSize: 15),
-    ),
-    const SizedBox(height: 20),
-    _summaryCard(
-      'Registered account holder',
-      _account?.holderName ?? '',
-      displayMaskedPayoutAccount(_account?.maskedAccount),
-      institution: _type == PayoutType.mobileMoney
-          ? _provider
-          : _bank.text.trim(),
-    ),
-    _errorText(),
-    const SizedBox(height: 24),
-    _primary(
-      _busy ? 'Saving...' : 'Confirm payout method',
-      _busy ? null : _requestOtp,
-    ),
-    const SizedBox(height: 8),
-    TextButton(
-      onPressed: _busy ? null : _back,
-      child: const Text('Change details'),
-    ),
-  ];
-  List<Widget> _verification() => [
-    const SizedBox(height: 12),
-    const Text(
-      'Enter the verification code sent to authorize this payout method.',
-      style: TextStyle(color: _muted, fontSize: 15),
-    ),
-    const SizedBox(height: 20),
-    _summaryCard(
-      'Account holder',
-      _account?.holderName ?? '',
-      displayMaskedPayoutAccount(_account?.maskedAccount),
-      institution: _type == PayoutType.mobileMoney
-          ? _provider
-          : _bank.text.trim(),
-    ),
-    const SizedBox(height: 20),
-    TextField(
-      controller: _otp,
-      enabled: !_busy,
-      keyboardType: TextInputType.number,
-      autofillHints: const [AutofillHints.oneTimeCode],
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(_challenge?.codeLength ?? 12),
+  List<Widget> _form() {
+    final mobile = _type == PayoutType.mobileMoney;
+    return [
+      if (_gateway == null && widget.onManualReview != null) ...[
+        TextButton.icon(
+          onPressed: widget.onManualReview,
+          icon: const Icon(Icons.support_agent),
+          label: Text(context.l10n.commonContactSupport),
+        ),
+        const SizedBox(height: 16),
       ],
-      decoration: const InputDecoration(
-        labelText: 'Verification code',
-        prefixIcon: Icon(Icons.lock_outline_rounded),
+      Text(context.l10n.payoutMethodChooseAPayoutMethod,
+          style: TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 20)),
+      const SizedBox(height: 6),
+      Text(context.l10n.payoutMethodSelectWhereYouWantYour, style: TextStyle(color: _muted, fontSize: 13)),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          if (widget.country != 'NG') _methodChoice(PayoutType.mobileMoney, 'Mobile Money', Icons.phone_android_rounded),
+          if (widget.country != 'NG') const SizedBox(width: 12),
+          _methodChoice(PayoutType.bank, 'Bank', Icons.account_balance_outlined),
+        ],
       ),
-      onChanged: (_) => setState(() => _error = null),
-      onSubmitted: (_) => _verify(),
-    ),
-    const SizedBox(height: 8),
-    const Text(
-      'This is an authorization code. Never enter your Mobile Money PIN.',
-      style: TextStyle(color: _muted, fontSize: 12),
-    ),
-    _errorText(),
-    const SizedBox(height: 22),
-    _primary(
-      _busy ? 'Verifying...' : 'Verify Payout Method',
-      _validOtp && !_busy ? _verify : null,
-    ),
-  ];
-  List<Widget> _success() => [
-    const SizedBox(height: 36),
-    const Center(
-      child: CircleAvatar(
-        radius: 38,
-        backgroundColor: Color(0xFFE8F5EB),
-        child: Icon(Icons.check_rounded, size: 42, color: Color(0xFF168541)),
+      const SizedBox(height: 28),
+      Text(mobile ? 'Mobile Money details' : 'Bank details',
+          style: const TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 20)),
+      const SizedBox(height: 18),
+      _fieldLabel(mobile ? 'Mobile Money provider' : 'Bank name'),
+      _institutionPicker(),
+      const SizedBox(height: 18),
+      _fieldLabel(mobile ? 'Mobile Money number' : 'Account number'),
+      Semantics(
+        label: mobile ? 'Mobile Money number' : 'Account number',
+        child: TextField(
+          key: const Key('payout-number'),
+          controller: _number,
+          enabled: !_busy,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(mobile ? 12 : 34),
+          ],
+          decoration: InputDecoration(
+            hintText: mobile ? null : 'Enter your account number',
+            prefixIcon: Icon(mobile ? Icons.phone_outlined : Icons.numbers_rounded, color: riderInk),
+          ),
+          onChanged: (_) => setState(() => _error = null),
+        ),
       ),
-    ),
-    const SizedBox(height: 22),
-    const Text(
-      'Payout method configured',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: riderInk,
-        fontFamily: 'Boing',
-        fontWeight: FontWeight.w700,
-        fontSize: 23,
+      const SizedBox(height: 18),
+      _fieldLabel('Account holder name'),
+      Semantics(
+        label: context.l10n.payoutMethodAccountHolderName,
+        child: TextField(
+          key: const Key('payout-name'),
+          controller: _name,
+          enabled: !_busy,
+          textCapitalization: TextCapitalization.words,
+          inputFormatters: [LengthLimitingTextInputFormatter(100)],
+          decoration: InputDecoration(
+            hintText: context.l10n.payoutMethodNameRegisteredOnTheAccount,
+            prefixIcon: Icon(Icons.person_outline_rounded, color: riderInk),
+          ),
+          onChanged: (_) => setState(() => _error = null),
+        ),
       ),
-    ),
-    const SizedBox(height: 10),
-    const Text(
-      'Your verified payout method is ready to receive earnings.',
-      textAlign: TextAlign.center,
-      style: TextStyle(color: _muted),
-    ),
-    const SizedBox(height: 24),
-    _summaryCard(
-      'Account holder',
-      _method?.holderName ?? '',
-      displayMaskedPayoutAccount(_method?.maskedAccount),
-    ),
-    const SizedBox(height: 24),
-    _primary(
-      'View Payout Method',
-      () => setState(() => _step = _Step.overview),
-      icon: Icons.check_rounded,
-    ),
-  ];
-  Widget _summaryCard(
-    String label,
-    String holder,
-    String masked, {
-    String? institution,
-  }) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: riderBorder),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(color: _muted, fontSize: 13)),
-        const SizedBox(height: 5),
-        Text(
-          holder,
-          style: const TextStyle(
-            color: riderInk,
-            fontFamily: 'Boing',
-            fontWeight: FontWeight.w700,
-            fontSize: 19,
+      const SizedBox(height: 9),
+      Text(
+        mobile
+            ? 'Use the number and name registered with your provider. Never enter your Mobile Money PIN.'
+            : 'Use the account number and name registered with your bank.',
+        style: const TextStyle(color: _muted, fontSize: 12, height: 1.5),
+      ),
+      _errorText(),
+      const SizedBox(height: 24),
+      _notice(),
+      const SizedBox(height: 22),
+      _primary(_busy ? 'Saving…' : 'Save Payout Details', _validForm && !_busy ? _submit : null),
+    ];
+  }
+
+  List<Widget> _submitted() => [
+        const SizedBox(height: 36),
+        const Center(
+          child: CircleAvatar(
+            radius: 38,
+            backgroundColor: Color(0xFFFFF3E6),
+            child: Icon(Icons.hourglass_top_rounded, size: 40, color: riderAccentText),
           ),
         ),
-        const SizedBox(height: 5),
-        if (institution != null && institution.isNotEmpty)
-          Text(institution, style: const TextStyle(color: _muted)),
-        Text(masked, style: const TextStyle(color: _muted)),
-      ],
-    ),
-  );
+        const SizedBox(height: 22),
+        Text(context.l10n.payoutMethodPayoutDetailsSubmitted,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 23)),
+        const SizedBox(height: 10),
+        Text(
+          _method == null
+              ? 'SauriMart will check these details. Payouts start once they are approved.'
+              : 'SauriMart will check these details. Your current method stays active until then.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: _muted),
+        ),
+        const SizedBox(height: 24),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: riderBorder),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.l10n.payoutMethodAccountHolder, style: TextStyle(color: _muted, fontSize: 13)),
+              const SizedBox(height: 5),
+              Text(_name.text.trim(),
+                  style: const TextStyle(color: riderInk, fontFamily: 'Boing', fontWeight: FontWeight.w700, fontSize: 19)),
+              const SizedBox(height: 5),
+              if (_institution != null) Text(_institution!, style: const TextStyle(color: _muted)),
+              Text(displayMaskedPayoutAccount(_digits), style: const TextStyle(color: _muted)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        _primary('Done', () => setState(() {
+              _step = _Step.overview;
+              _clearForm();
+              _name.clear();
+            }), icon: Icons.check_rounded),
+      ];
 }

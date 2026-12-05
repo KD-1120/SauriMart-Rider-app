@@ -11,8 +11,9 @@ plugins {
 // without it; push notifications stay off until it is added.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 } else {
-    logger.warn("google-services.json not found: Firebase push notifications are disabled.")
+    logger.warn("google-services.json not found: Firebase push notifications and Crashlytics are disabled.")
 }
 
 // Release signing. Create android/key.properties (git-ignored) with

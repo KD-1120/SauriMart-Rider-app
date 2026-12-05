@@ -8,6 +8,7 @@ import '../navigation/navigation_practice.dart';
 import '../navigation/navigation_remote_config.dart';
 import '../navigation/offline/offline_region_manager.dart';
 import '../navigation/offline/offline_region_section.dart';
+import '../../l10n/l10n.dart';
 
 enum RiderNavigationApp { saurimart, google, mapsApp }
 
@@ -130,8 +131,8 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                       child: RiderPageHeader(
-                        title: 'Navigation App',
-                        subtitle: 'Choose the navigation app you want to use for your deliveries.',
+                        title: context.l10n.navigationSettingsNavigationApp,
+                        subtitle: context.l10n.navigationSettingsChooseTheNavigationAppYou,
                         onBack: () => Navigator.pop(context),
                       ),
                     ),
@@ -146,8 +147,8 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       RiderPageHeader(
-                        title: 'Navigation App',
-                        subtitle: 'Choose the navigation app you want to use for your deliveries.',
+                        title: context.l10n.navigationSettingsNavigationApp,
+                        subtitle: context.l10n.navigationSettingsChooseTheNavigationAppYou,
                         onBack: () => Navigator.pop(context),
                       ),
                       const SizedBox(height: 24),
@@ -168,7 +169,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                             ),
                           ),
                           icon: const Icon(Icons.route),
-                          label: const Text('Practice SauriMart Navigation'),
+                          label: Text(context.l10n.navigationSettingsPracticeSaurimartNavigation),
                         ),
                       if (_features.offline) ...[
                         const SizedBox(height: 12),
@@ -181,7 +182,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                           color: const Color(0xFFEAF1F7),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Row(
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(Icons.info_outline, color: Color(0xFF1786B9)),
@@ -191,7 +192,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Good to know',
+                                    context.l10n.navigationSettingsGoodToKnow,
                                     style: TextStyle(
                                       fontFamily: 'Boing',
                                       color: riderInk,
@@ -200,7 +201,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                                   ),
                                   SizedBox(height: 4),
                                   Text(
-                                    'Your choice applies when you navigate to a pickup or drop-off.',
+                                    context.l10n.navigationSettingsYourChoiceAppliesWhenYou,
                                   ),
                                 ],
                               ),
@@ -216,7 +217,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                         const SizedBox(height: 12),
                         OutlinedButton(
                           onPressed: _load,
-                          child: const Text('Try again'),
+                          child: Text(context.l10n.commonTryAgain),
                         ),
                       ],
                       const SizedBox(height: 24),

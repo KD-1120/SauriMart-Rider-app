@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_money.dart';
+import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
@@ -139,8 +140,8 @@ class _RiderDashboardState extends State<RiderDashboard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text(
-                          'Welcome back,',
+                        Text(
+                          context.l10n.dashboardWelcomeBack,
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 20,
@@ -231,8 +232,8 @@ class _RiderDashboardState extends State<RiderDashboard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Available balance',
+                    Text(
+                      context.l10n.dashboardAvailableBalance,
                       style: TextStyle(color: _muted, fontSize: 15),
                     ),
                     const SizedBox(height: 7),
@@ -285,9 +286,9 @@ class _RiderDashboardState extends State<RiderDashboard> {
         const SizedBox(height: 20),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Available Requests',
+                context.l10n.dashboardAvailableRequests,
                 style: TextStyle(
                   color: _navy,
                   fontSize: 21,
@@ -456,7 +457,7 @@ class _RequestCard extends StatelessWidget {
                   backgroundColor: _orange,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('View'),
+                child: Text(context.l10n.dashboardView),
               ),
             ),
           ],

@@ -7,6 +7,7 @@ import '../../../shared/app_theme.dart';
 import '../../../shared/rider_money.dart';
 import '../sauri_notification.dart';
 import 'sauri_notification_card.dart';
+import '../../../l10n/l10n.dart';
 
 /// Offer facts carried in a delivery-request push, when the server sends them.
 class SauriOfferSummary {
@@ -104,7 +105,7 @@ class _SauriCountdownState extends State<SauriCountdown> {
         : '$seconds';
     return Semantics(
       container: true,
-      label: '$seconds seconds left',
+      label: context.l10n.sauriNotificationOverlaySecondsLeft(seconds),
       liveRegion: seconds <= 10,
       excludeSemantics: true,
       child: SizedBox(
@@ -271,13 +272,13 @@ class _SauriNotificationOverlayState extends State<SauriNotificationOverlay>
                     children: [
                       _Stat(
                         icon: Icons.payments_outlined,
-                        label: 'Est. earnings',
+                        label: context.l10n.sauriNotificationOverlayEstEarnings,
                         value: offer.earnings ?? 'See offer',
                       ),
                       const SizedBox(width: 10),
                       _Stat(
                         icon: Icons.storefront_outlined,
-                        label: 'Pickup',
+                        label: context.l10n.sauriNotificationOverlayPickup,
                         value: offer.pickupDistance ?? 'Nearby',
                       ),
                     ],

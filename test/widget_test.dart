@@ -4,14 +4,25 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:saurimart_rider/main.dart';
 import 'package:saurimart_rider/features/auth/rider_auth_code.dart';
 
+Future<void> waitForLaunch(WidgetTester tester, Finder target) async {
+  for (var i = 0; i < 200 && target.evaluate().isEmpty; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
+
 void main() {
   testWidgets('launch and account entry validate data', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const RiderApp());
     expect(find.bySemanticsLabel('SauriMart Rider'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1600));
-    await tester.pumpAndSettle();
+    await waitForLaunch(tester, find.text('Ride with Us.\nEarn with Us.'));
     expect(find.text('Ride with Us.\nEarn with Us.'), findsOneWidget);
+    final bannerKey = await const AssetImage(
+      'assets/brand/home-rider-banner.webp',
+    ).obtainKey(ImageConfiguration.empty);
+    expect(PaintingBinding.instance.imageCache.containsKey(bannerKey), isTrue);
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     expect(find.text("Let's get Started"), findsOneWidget);

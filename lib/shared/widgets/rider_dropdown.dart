@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
+import '../../l10n/l10n.dart';
 
 class RiderDropdownOption<T> {
   const RiderDropdownOption({
@@ -88,9 +89,9 @@ class _RiderDropdownState<T> extends State<RiderDropdown<T>> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
                 child: TextField(
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     prefixIcon: Icon(Icons.search),
-                    hintText: 'Search options',
+                    hintText: context.l10n.dropdownSearchOptions,
                     isDense: true,
                   ),
                   onChanged: (value) =>
@@ -104,9 +105,9 @@ class _RiderDropdownState<T> extends State<RiderDropdown<T>> {
                     (option) => option.label.toLowerCase().contains(query),
                   )
                   ? const SizedBox.shrink()
-                  : const Padding(
+                  : Padding(
                       padding: EdgeInsets.all(16),
-                      child: Text('No matching options.'),
+                      child: Text(context.l10n.dropdownNoMatchingOptions),
                     ),
             ),
             for (final option in widget.options)

@@ -10,3 +10,4 @@ dependencies:
   maplibre_gl: ^0.28.1
   flutter_tts: ^4.2.5
   material_ui: any
+  wakelock_plus: ^1.5.2

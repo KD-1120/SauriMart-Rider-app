@@ -23,6 +23,8 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
     // Firebase (FCM). Applied by app/build.gradle.kts only when google-services.json exists.
     id("com.google.gms.google-services") version "4.6.0" apply false
+    // Crashlytics: uploads R8 mapping files so release crashes are readable.
+    id("com.google.firebase.crashlytics") version "3.0.8" apply false
 }
 
 include(":app")

@@ -2,16 +2,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import 'rider_two_factor.dart';
+import '../../l10n/l10n.dart';
 
 class RiderSecurity extends StatefulWidget {
   const RiderSecurity({
     super.key,
     required this.changePassword,
     required this.onPasswordChanged,
+    this.twoFactor,
   });
   final Future<void> Function(String current, String replacement)
   changePassword;
   final Future<void> Function() onPasswordChanged;
+
+  /// Two-step verification management; without it the option only explains
+  /// how sign-in verification works.
+  final TwoFactorGateway? twoFactor;
   @override
   State<RiderSecurity> createState() => _RiderSecurityState();
 }
@@ -61,14 +68,14 @@ class _RiderSecurityState extends State<RiderSecurity> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('Password changed'),
-        content: const Text(
-          'For your security, please sign in again with your new password.',
+        title: Text(context.l10n.securityPasswordChanged),
+        content: Text(
+          context.l10n.securityForYourSecurityPleaseSign,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Continue'),
+            child: Text(context.l10n.commonContinue),
           ),
         ],
       ),
@@ -109,28 +116,36 @@ class _RiderSecurityState extends State<RiderSecurity> {
               if (!_editing) ...[
                 _SecurityOption(
                   icon: Icons.lock_outline,
-                  title: 'Change password',
-                  subtitle: 'Update your account password.',
+                  title: context.l10n.securityChangePassword,
+                  subtitle: context.l10n.securityUpdateYourAccountPassword,
                   iconColor: const Color(0xFFFFECE0),
                   onTap: () => setState(() => _editing = true),
                 ),
                 const SizedBox(height: 12),
                 _SecurityOption(
                   icon: Icons.verified_user_outlined,
-                  title: 'Two-factor authentication',
-                  subtitle: 'A verification code is used for password sign-in.',
+                  title: context.l10n.securityTwoFactorAuthentication,
+                  subtitle: widget.twoFactor != null
+                      ? 'Use an authenticator app when you sign in.'
+                      : 'A verification code is used for password sign-in.',
                   iconColor: const Color(0xFFE6F0FC),
-                  onTap: () => showDialog<void>(
+                  onTap: widget.twoFactor != null
+                      ? () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => RiderTwoFactorScreen(gateway: widget.twoFactor!),
+                          ),
+                        )
+                      : () => showDialog<void>(
                     context: context,
                     builder: (dialogContext) => AlertDialog(
-                      title: const Text('Sign-in verification'),
-                      content: const Text(
-                        'After you enter your password, a verification code is required to sign in. Sign-in verification cannot be changed in the app currently.',
+                      title: Text(context.l10n.securitySignInVerification),
+                      content: Text(
+                        context.l10n.securityAfterYouEnterYourPassword,
                       ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('Close'),
+                          child: Text(context.l10n.commonClose),
                         ),
                       ],
                     ),
@@ -159,7 +174,7 @@ class _RiderSecurityState extends State<RiderSecurity> {
                     color: const Color(0xFFFFF2E9),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Row(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
@@ -173,7 +188,7 @@ class _RiderSecurityState extends State<RiderSecurity> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Password requirements',
+                              context.l10n.securityPasswordRequirements,
                               style: TextStyle(
                                 fontFamily: 'Boing',
                                 color: riderInk,
@@ -181,12 +196,12 @@ class _RiderSecurityState extends State<RiderSecurity> {
                             ),
                             SizedBox(height: 6),
                             Text(
-                              '✓  At least 8 characters',
+                              context.l10n.securityAtLeast8Characters,
                               style: TextStyle(color: riderInk, fontSize: 12),
                             ),
                             SizedBox(height: 6),
                             Text(
-                              'Changing your password signs you out on all devices.',
+                              context.l10n.securityChangingYourPasswordSignsYou,
                               style: TextStyle(
                                 color: Color(0xFF46566D),
                                 fontSize: 12,
@@ -290,8 +305,8 @@ class _SecurityBanner extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Keep your account secure',
+                  Text(
+                    context.l10n.securityKeepYourAccountSecure,
                     style: TextStyle(
                       fontFamily: 'Boing',
                       fontSize: 22,

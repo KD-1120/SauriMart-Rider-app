@@ -41,6 +41,21 @@ class NavigationSpeedLimit {
   final String unit;
 }
 
+/// One lane at a maneuver's intersection (OSRM `intersections[].lanes`).
+class NavigationLane {
+  const NavigationLane({required this.indications, required this.valid, this.active = false});
+
+  /// Directions painted on the lane: `left`, `slight left`, `straight`,
+  /// `slight right`, `right`, `sharp left`, `sharp right`, `uturn`, `none`.
+  final List<String> indications;
+
+  /// The lane can be used for this maneuver.
+  final bool valid;
+
+  /// The lane the route prefers, when the service says so.
+  final bool active;
+}
+
 class NavigationManeuver {
   const NavigationManeuver({
     required this.instruction,
@@ -52,7 +67,11 @@ class NavigationManeuver {
     this.speedLimit,
     this.stepDuration,
     this.stopLabel,
+    this.lanes = const [],
   });
+
+  /// Lanes at this maneuver's intersection, left to right; empty when unknown.
+  final List<NavigationLane> lanes;
 
   /// Travel time of the step that starts at this maneuver, when the routing
   /// service supplies it. Used for time remaining.
@@ -129,7 +148,31 @@ class WaypointAlongAdvancingStep extends NavigationWaypointMode {
 /// for the stops not yet reached, as Ferrostar requests its remaining
 /// waypoints, so a passed stop is never routed back to.
 abstract interface class MultiStopRoutingProvider implements NavigationRoutingProvider {
-  Future<NavigationRoute> routeRemaining(NavigationPoint origin, List<String> reachedKeys);
+  Future<NavigationRoute> routeRemaining(
+    NavigationPoint origin,
+    List<String> reachedKeys, {
+    NavigationCourse? course,
+  });
+}
+
+/// The rider's direction and speed at a fix. Sent with route requests so the
+/// route starts in the direction the rider is already moving.
+class NavigationCourse {
+  const NavigationCourse(this.headingDegrees, this.speedMps);
+
+  /// Degrees clockwise from north, in [0, 360).
+  final double headingDegrees;
+  final double speedMps;
+
+  /// Below this speed a GPS heading is noise.
+  static const minSpeedMps = 2.0;
+
+  /// The course from a fix, or null when the heading can't be trusted.
+  static NavigationCourse? fromFix({double? heading, double? speed}) {
+    if (heading == null || speed == null || !heading.isFinite || !speed.isFinite) return null;
+    if (heading < 0 || speed < minSpeedMps) return null;
+    return NavigationCourse(heading % 360, speed);
+  }
 }
 
 /// Providers must return road routes, never a straight-line estimate.
@@ -143,6 +186,7 @@ class NavigationRoute {
     required this.isNavigable,
     List<NavigationWaypoint> waypoints = const [],
     List<NavigationSpeedLimit?> segmentSpeedLimits = const [],
+    this.id,
   }) : geometry = List.unmodifiable(geometry),
        maneuvers = List.unmodifiable(maneuvers),
        waypoints = List.unmodifiable(waypoints),
@@ -190,6 +234,9 @@ class NavigationRoute {
   /// from per-point annotations; null where unknown. Empty when the service
   /// sent none.
   final List<NavigationSpeedLimit?> segmentSpeedLimits;
+
+  /// The service's route id, for telemetry; null for local routes.
+  final String? id;
   final double distanceMeters;
   final Duration duration;
   final String provider;
@@ -199,8 +246,9 @@ class NavigationRoute {
 abstract interface class NavigationRoutingProvider {
   Future<NavigationRoute> route(
     NavigationPoint origin,
-    NavigationDestination destination,
-  );
+    NavigationDestination destination, {
+    NavigationCourse? course,
+  });
 }
 
 enum NavigationState {
@@ -237,8 +285,13 @@ class NavigationSnapshot {
     this.deviation = NavigationDeviation.none,
     this.remainingWaypoints = const [],
     this.reachedWaypoints = const [],
+    this.rerouteFailures = 0,
   });
   final NavigationDeviation deviation;
+
+  /// Reroutes that have failed in a row while off the route. Guidance goes
+  /// on along the old route and retries with backoff; 0 when healthy.
+  final int rerouteFailures;
 
   /// Stops not yet passed, the destination last. Empty for one-stop routes.
   final List<NavigationWaypoint> remainingWaypoints;
@@ -266,9 +319,26 @@ class SauriMartNavigator {
     DateTime Function()? clock,
     this.waypointMode = const WaypointWithinRange(),
     this.tuning = const NavigationTuning(),
+    this.previewRetryDelays = const [Duration(seconds: 2), Duration(seconds: 5)],
   }) : _routing = routingProvider,
        _clock = clock ?? DateTime.now;
   final NavigationRoutingProvider _routing;
+
+  /// Waits before each automatic retry of a failed first route. A deliberate
+  /// pause ([NavigationDisabledException]) is never retried.
+  final List<Duration> previewRetryDelays;
+
+  /// Waits after the 1st, 2nd, 3rd and later failed reroutes.
+  static const rerouteBackoff = [
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+  NavigationCourse? _course;
+  int _rerouteFailures = 0;
+  DateTime? _nextRerouteAt;
+  DateTime? _slowSince;
 
   /// Ferrostar's demo default is within range, 100 m.
   final NavigationWaypointMode waypointMode;
@@ -304,12 +374,17 @@ class SauriMartNavigator {
 
   Future<void> preview(
     NavigationPoint origin,
-    NavigationDestination destination,
-  ) async {
+    NavigationDestination destination, {
+    NavigationCourse? course,
+  }) async {
     if (_disposed) throw StateError('Navigator is disposed');
     final generation = ++_generation;
     _offRouteSamples = 0;
     _reached.clear();
+    _course = course;
+    _rerouteFailures = 0;
+    _nextRerouteAt = null;
+    _slowSince = null;
     _emit(
       NavigationSnapshot(
         state: NavigationState.routing,
@@ -323,19 +398,24 @@ class SauriMartNavigator {
     NavigationPoint origin,
     NavigationDestination destination,
     int generation,
-    bool reroute,
-  ) async {
+    bool reroute, {
+    int attempt = 0,
+  }) async {
     try {
       final routing = _routing;
       final multiStop = reroute &&
           routing is MultiStopRoutingProvider &&
           (_snapshot.route?.waypoints.isNotEmpty ?? false);
       final route = multiStop
-          ? await routing.routeRemaining(origin, List.unmodifiable(_reached))
-          : await routing.route(origin, destination);
+          ? await routing.routeRemaining(origin, List.unmodifiable(_reached), course: _course)
+          : await routing.route(origin, destination, course: _course);
       if (_disposed || generation != _generation) return;
       if (!route.isNavigable) {
         throw StateError('Routing provider returned a non-navigable estimate');
+      }
+      if (reroute) {
+        _rerouteFailures = 0;
+        _nextRerouteAt = null;
       }
       // A multi-stop route ends at its last stop, wherever the caller started.
       final last = route.waypoints.isEmpty ? null : route.waypoints.last;
@@ -351,7 +431,34 @@ class SauriMartNavigator {
         ),
       );
     } catch (error) {
-      if (!_disposed && generation == _generation) {
+      if (_disposed || generation != _generation) return;
+      final previous = _snapshot.route;
+      if (reroute && previous != null && error is! NavigationDisabledException) {
+        // Keep guiding along the old route; the next off-route fix after the
+        // backoff tries again.
+        _rerouteFailures++;
+        final wait = rerouteBackoff[math.min(_rerouteFailures, rerouteBackoff.length) - 1];
+        _nextRerouteAt = _clock().add(wait);
+        _emit(
+          NavigationSnapshot(
+            state: NavigationState.guiding,
+            route: previous,
+            destination: _snapshot.destination ?? destination,
+            distanceToRouteMeters: _snapshot.distanceToRouteMeters,
+            deviation: NavigationDeviation.offRoute,
+            remainingWaypoints: _snapshot.remainingWaypoints,
+            error: error,
+            rerouteFailures: _rerouteFailures,
+          ),
+        );
+        return;
+      }
+      if (!reroute && error is! NavigationDisabledException && attempt < previewRetryDelays.length) {
+        await Future<void>.delayed(previewRetryDelays[attempt]);
+        if (_disposed || generation != _generation) return;
+        return _request(origin, destination, generation, false, attempt: attempt + 1);
+      }
+      {
         _emit(
           NavigationSnapshot(
             state: NavigationState.error,
@@ -380,11 +487,17 @@ class SauriMartNavigator {
   /// Accepts accurate fixes only. Progress follows the current step
   /// (Ferrostar's model). Three consecutive completely-off-route fixes trigger
   /// a reroute, at most once per 5 s and only after moving 50 m from the last
-  /// reroute origin. Arrival requires proximity and is reported without
-  /// delivery updates.
+  /// reroute origin. After a failed reroute the next try waits for the
+  /// backoff but not for movement. Arrival requires proximity (see
+  /// [NavigationTuning]) and is reported without delivery updates.
+  ///
+  /// [heading] and [speed] (m/s) are the fix's course; a trusted one is sent
+  /// with reroutes and lets a rider who stops beside the destination arrive.
   Future<void> updateLocation(
     NavigationPoint point, {
     required double accuracyMeters,
+    double? heading,
+    double? speed,
   }) async {
     if (_snapshot.state != NavigationState.guiding ||
         !accuracyMeters.isFinite ||
@@ -392,6 +505,7 @@ class SauriMartNavigator {
         accuracyMeters > 50) {
       return;
     }
+    _course = NavigationCourse.fromFix(heading: heading, speed: speed);
     final route = _snapshot.route!;
     final destination = _snapshot.destination!;
     final threshold = math.max(tuning.offRouteMeters, accuracyMeters * 2);
@@ -421,9 +535,29 @@ class SauriMartNavigator {
     }
     _reached.addAll(reached.map((w) => w.key));
     final remaining = pending.where((w) => !reached.contains(w)).toList(growable: false);
-    if (progress.remainingMeters <= 50 &&
-        _distance(point, destination.point) <= 25 &&
-        accuracyMeters <= 25) {
+    final toDestination = _distance(point, destination.point);
+    final now = _clock();
+    final slow = speed != null && speed.isFinite && speed >= 0 && speed < tuning.dwellSpeedMps;
+    if (slow && toDestination <= tuning.dwellMeters && accuracyMeters <= tuning.arrivalMaxAccuracy) {
+      _slowSince ??= now;
+    } else {
+      _slowSince = null;
+    }
+    final slowSince = _slowSince;
+    final accurate = accuracyMeters <= tuning.arrivalMaxAccuracy;
+    final arrived = accurate &&
+        (
+            // Close to the stop along the route.
+            (progress.remainingMeters <= tuning.arrivalRemainingMeters &&
+                toDestination <= tuning.arrivalMeters) ||
+            // Stopped or walking beside it (parked across the road, in a
+            // compound the road doesn't reach).
+            (slowSince != null && now.difference(slowSince) >= tuning.dwellDuration) ||
+            // Past the end of the route without having come close to it.
+            (tracker.onLastStep &&
+                progress.remainingMeters <= 2 &&
+                toDestination <= tuning.passedStopMeters));
+    if (arrived) {
       _emit(
         NavigationSnapshot(
           state: NavigationState.arrived,
@@ -439,11 +573,20 @@ class SauriMartNavigator {
     _offRouteSamples = result.deviation == NavigationDeviation.offRoute
         ? _offRouteSamples + 1
         : 0;
-    final now = _clock();
-    final lastAt = _lastRerouteAt, lastFrom = _lastRerouteFrom;
+    if (result.deviation == NavigationDeviation.none) {
+      // Back on the route: the old one is good again.
+      _rerouteFailures = 0;
+      _nextRerouteAt = null;
+    }
+    final lastAt = _lastRerouteAt, lastFrom = _lastRerouteFrom, retryAt = _nextRerouteAt;
     final cooledDown = lastAt == null || now.difference(lastAt) >= tuning.rerouteCooldown;
-    final moved = lastFrom == null || _distance(point, lastFrom) >= tuning.rerouteMinMovement;
-    if (_offRouteSamples >= tuning.offRouteFixes && cooledDown && moved) {
+    // A retry after a failure needn't wait for movement: the rider may be
+    // stopped, waiting for a route.
+    final moved = _rerouteFailures > 0 ||
+        lastFrom == null ||
+        _distance(point, lastFrom) >= tuning.rerouteMinMovement;
+    final backedOff = retryAt == null || !now.isBefore(retryAt);
+    if (_offRouteSamples >= tuning.offRouteFixes && cooledDown && moved && backedOff) {
       _offRouteSamples = 0;
       _lastRerouteAt = now;
       _lastRerouteFrom = point;
@@ -457,6 +600,7 @@ class SauriMartNavigator {
           deviation: result.deviation,
           remainingWaypoints: remaining,
           reachedWaypoints: reached,
+          rerouteFailures: _rerouteFailures,
         ),
       );
       await _request(point, destination, generation, true);
@@ -472,6 +616,7 @@ class SauriMartNavigator {
           deviation: result.deviation,
           remainingWaypoints: remaining,
           reachedWaypoints: reached,
+          rerouteFailures: _rerouteFailures,
         ),
       );
     }
@@ -485,6 +630,10 @@ class SauriMartNavigator {
     _matcher = null;
     _lastRerouteAt = null;
     _lastRerouteFrom = null;
+    _course = null;
+    _rerouteFailures = 0;
+    _nextRerouteAt = null;
+    _slowSince = null;
     _emit(const NavigationSnapshot(state: NavigationState.idle));
   }
 
@@ -511,6 +660,13 @@ class NavigationTuning {
     this.rerouteMinMovement = 50,
     this.cueToleranceMeters = 5,
     this.minMovementMeters = 8,
+    this.arrivalMeters = 40,
+    this.arrivalRemainingMeters = 60,
+    this.arrivalMaxAccuracy = 35,
+    this.dwellMeters = 60,
+    this.dwellSpeedMps = 2,
+    this.dwellDuration = const Duration(seconds: 10),
+    this.passedStopMeters = 60,
   });
 
   /// RouteDeviationTracking.StaticThreshold max deviation; the limit used is
@@ -542,6 +698,24 @@ class NavigationTuning {
   /// SauriMart: movement before a direction of travel is trusted (U-turns).
   final double minMovementMeters;
 
+  /// SauriMart arrival: within this distance of the stop...
+  final double arrivalMeters;
+
+  /// ...with at most this much of the route left.
+  final double arrivalRemainingMeters;
+
+  /// Fixes less accurate than this never arrive.
+  final double arrivalMaxAccuracy;
+
+  /// Also arrived after [dwellDuration] below [dwellSpeedMps] within
+  /// [dwellMeters] of the stop.
+  final double dwellMeters;
+  final double dwellSpeedMps;
+  final Duration dwellDuration;
+
+  /// Also arrived when past the end of the route within this distance.
+  final double passedStopMeters;
+
   NavigationTuning copyWith({
     double? offRouteMeters,
     double? entryMeters,
@@ -552,6 +726,13 @@ class NavigationTuning {
     double? rerouteMinMovement,
     double? cueToleranceMeters,
     double? minMovementMeters,
+    double? arrivalMeters,
+    double? arrivalRemainingMeters,
+    double? arrivalMaxAccuracy,
+    double? dwellMeters,
+    double? dwellSpeedMps,
+    Duration? dwellDuration,
+    double? passedStopMeters,
   }) => NavigationTuning(
     offRouteMeters: offRouteMeters ?? this.offRouteMeters,
     entryMeters: entryMeters ?? this.entryMeters,
@@ -562,12 +743,20 @@ class NavigationTuning {
     rerouteMinMovement: rerouteMinMovement ?? this.rerouteMinMovement,
     cueToleranceMeters: cueToleranceMeters ?? this.cueToleranceMeters,
     minMovementMeters: minMovementMeters ?? this.minMovementMeters,
+    arrivalMeters: arrivalMeters ?? this.arrivalMeters,
+    arrivalRemainingMeters: arrivalRemainingMeters ?? this.arrivalRemainingMeters,
+    arrivalMaxAccuracy: arrivalMaxAccuracy ?? this.arrivalMaxAccuracy,
+    dwellMeters: dwellMeters ?? this.dwellMeters,
+    dwellSpeedMps: dwellSpeedMps ?? this.dwellSpeedMps,
+    dwellDuration: dwellDuration ?? this.dwellDuration,
+    passedStopMeters: passedStopMeters ?? this.passedStopMeters,
   );
 
   @override
   String toString() =>
       'offRoute=${offRouteMeters}m entry=${entryMeters}m exit=${exitMeters}m '
-      'accuracy<=${advanceMaxAccuracy}m fixes=$offRouteFixes';
+      'accuracy<=${advanceMaxAccuracy}m fixes=$offRouteFixes '
+      'arrive=${arrivalMeters}m dwell=${dwellDuration.inSeconds}s';
 }
 
 double _distance(NavigationPoint a, NavigationPoint b) {
@@ -594,9 +783,18 @@ class NavigationProgress {
     this.snappedPoint,
     this.routeBearing,
     this.speedLimit,
+    this.snappedSegment,
+    this.following,
   });
   final double crossTrackMeters, remainingMeters, distanceToManeuver;
   final Duration remainingDuration;
+
+  /// Route segment under [snappedPoint] (segment i joins points i and i+1).
+  /// Splits the route line into travelled and remaining parts.
+  final int? snappedSegment;
+
+  /// The maneuver after [maneuver], for a "Then …" preview; null at the end.
+  final NavigationManeuver? following;
 
   /// The fix moved onto the current step's line (Ferrostar's
   /// snapped_user_location). Steadier than the raw fix for the rider marker.
@@ -672,6 +870,9 @@ class _StepTracker {
     if (last > 0 && route.maneuvers[last].geometryIndex >= route.geometry.length - 1) last--;
     return math.max(0, last);
   }
+
+  /// No later step has length: the rider is on the final stretch.
+  bool get onLastStep => _nextRealStep() == null;
 
   int _start(int step) => route.maneuvers[step].geometryIndex;
   int _end(int step) => step + 1 < route.maneuvers.length
@@ -885,6 +1086,8 @@ class _StepTracker {
       snappedPoint: snap.point,
       routeBearing: bearing,
       speedLimit: snap.segment < limits.length ? limits[snap.segment] : null,
+      snappedSegment: snap.segment,
+      following: _step + 2 < maneuvers.length ? maneuvers[_step + 2] : null,
     );
   }
 }

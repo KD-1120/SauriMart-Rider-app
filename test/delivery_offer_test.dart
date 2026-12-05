@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saurimart_rider/features/deliveries/rider_delivery_offer.dart';
 import 'package:saurimart_rider/features/home/rider_dashboard.dart';
+import 'package:saurimart_rider/services/rider_services.dart';
 
 class _Gateway implements DeliveryOfferGateway {
   final updates = StreamController<MatchUpdate>.broadcast();
@@ -24,7 +25,42 @@ class _Gateway implements DeliveryOfferGateway {
   }
 }
 
+class _PolicyBlockedGateway extends _Gateway {
+  @override
+  Future<MatchUpdate> accept(DeliveryRequest request) async =>
+      throw RiderApiException(
+        'blocked',
+        statusCode: 403,
+        code: 'POLICY_ACCEPTANCE_REQUIRED',
+      );
+}
+
 void main() {
+  testWidgets('policy-blocked offer opens policy review without accepting', (
+    tester,
+  ) async {
+    final gateway = _PolicyBlockedGateway();
+    addTearDown(gateway.updates.close);
+    var reviews = 0;
+    var accepted = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RiderDeliveryOffer(
+          request: sampleHomeRequests.first,
+          gateway: gateway,
+          onAccepted: () => accepted = true,
+          onPolicyRequired: () async {
+            reviews++;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Accept delivery'));
+    await tester.pump();
+    expect(reviews, 1);
+    expect(accepted, isFalse);
+    expect(find.textContaining('Review the required policies'), findsOneWidget);
+  });
   testWidgets('matching can report that another rider was selected', (
     tester,
   ) async {

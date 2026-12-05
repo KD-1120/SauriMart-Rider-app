@@ -5,6 +5,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/rider_money.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import '../../l10n/l10n.dart';
 
 const _muted = Color(0xFF526581);
 
@@ -178,15 +179,15 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
                 children: [
                   RiderPageHeader(
                     horizontalInset: 18,
-                    title: 'Weekly summary',
-                    subtitle: 'Your earnings and deliveries, Monday to Sunday.',
+                    title: context.l10n.commonWeeklySummary,
+                    subtitle: context.l10n.weeklySummaryYourEarningsAndDeliveriesMonday,
                     onBack: () => Navigator.of(context).pop(),
                   ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
                       IconButton.filledTonal(
-                        tooltip: 'Previous week',
+                        tooltip: context.l10n.weeklySummaryPreviousWeek,
                         onPressed: _week.isAfter(_oldestWeek) ? () => _go(-1) : null,
                         icon: const Icon(Icons.chevron_left_rounded),
                       ),
@@ -209,7 +210,7 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
                         ),
                       ),
                       IconButton.filledTonal(
-                        tooltip: 'Next week',
+                        tooltip: context.l10n.weeklySummaryNextWeek,
                         onPressed: current ? null : () => _go(1),
                         icon: const Icon(Icons.chevron_right_rounded),
                       ),
@@ -244,7 +245,7 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
                               style: FilledButton.styleFrom(
                                 backgroundColor: riderAccent,
                               ),
-                              child: const Text('Try again'),
+                              child: Text(context.l10n.commonTryAgain),
                             ),
                           ],
                         );
@@ -315,8 +316,8 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
                   ),
                 )
               else if (s.previousEarnings == 0 && s.earnings > 0)
-                const Text(
-                  'Your first earning week in a while. Nice work!',
+                Text(
+                  context.l10n.weeklySummaryYourFirstEarningWeekIn,
                   style: TextStyle(fontSize: 12, color: Colors.white70),
                 ),
             ],
@@ -335,8 +336,8 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
                   style: const TextStyle(fontFamily: 'Boing', fontSize: 18, color: riderInk),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Go online to receive delivery requests near you.',
+                Text(
+                  context.l10n.weeklySummaryGoOnlineToReceiveDelivery,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: _muted, fontSize: 13),
                 ),
@@ -348,13 +349,13 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
             children: [
               _Tile(
                 icon: Icons.inventory_2_outlined,
-                label: 'Deliveries',
+                label: context.l10n.commonDeliveries,
                 value: '${s.deliveries}',
               ),
               const SizedBox(width: 10),
               _Tile(
                 icon: Icons.emoji_events_outlined,
-                label: 'Best day',
+                label: context.l10n.weeklySummaryBestDay,
                 value: s.bestDay == null ? '—' : _weekday(s.bestDay!),
                 detail: s.bestDayEarnings == null
                     ? null
@@ -367,13 +368,13 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
             children: [
               _Tile(
                 icon: Icons.card_giftcard_outlined,
-                label: 'Referral bonuses',
+                label: context.l10n.weeklySummaryReferralBonuses,
                 value: _money(s.currency, s.referralBonus),
               ),
               const SizedBox(width: 10),
               _Tile(
                 icon: Icons.star_outline_rounded,
-                label: 'Rating',
+                label: context.l10n.weeklySummaryRating,
                 value: s.rating == null ? '—' : '${s.rating!.toStringAsFixed(1)} ★',
                 detail: s.rating == null
                     ? 'No new reviews'

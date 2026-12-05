@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/low_data_mode.dart';
 import 'delivery_flow_gateway.dart';
 import 'delivery_job.dart';
+import '../../l10n/l10n.dart';
 
 /// One-tap messages for riders on the move.
 const quickReplies = [
@@ -41,7 +43,7 @@ class _CustomerChatScreenState extends State<CustomerChatScreen> {
     super.initState();
     unawaited(_load());
     _timer = Timer.periodic(
-      const Duration(seconds: 15),
+      LowDataMode.poll(const Duration(seconds: 15)),
       (_) => unawaited(_load(silent: true)),
     );
   }
@@ -93,7 +95,7 @@ class _CustomerChatScreenState extends State<CustomerChatScreen> {
         setState(
           () => _error = error is DeliveryActionException
               ? error.message
-              : 'Message not confirmed. Retry to send it safely.',
+              : context.l10n.customerChatMessageNotConfirmedRetryTo,
         );
       }
     } finally {
@@ -110,7 +112,7 @@ class _CustomerChatScreenState extends State<CustomerChatScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Customer chat')),
+    appBar: AppBar(title: Text(context.l10n.customerChatCustomerChat)),
     body: Column(
       children: [
         Expanded(
@@ -122,8 +124,8 @@ class _CustomerChatScreenState extends State<CustomerChatScreen> {
                     padding: const EdgeInsets.all(20),
                     children: [
                       if (_messages.isEmpty)
-                        const Text(
-                          'No messages yet. You can contact the customer here.',
+                        Text(
+                          context.l10n.customerChatNoMessagesYetYouCan,
                         ),
                       for (final message in _messages)
                         Align(
@@ -185,8 +187,8 @@ class _CustomerChatScreenState extends State<CustomerChatScreen> {
                     controller: _text,
                     maxLength: 2000,
                     enabled: !_busy,
-                    decoration: const InputDecoration(
-                      hintText: 'Type a message',
+                    decoration: InputDecoration(
+                      hintText: context.l10n.customerChatTypeAMessage,
                       counterText: '',
                     ),
                   ),
@@ -194,7 +196,7 @@ class _CustomerChatScreenState extends State<CustomerChatScreen> {
                 IconButton(
                   onPressed: _busy ? null : _send,
                   icon: const Icon(Icons.send, color: riderAccent),
-                  tooltip: 'Send message',
+                  tooltip: context.l10n.commonSendMessage,
                 ),
               ],
             ),

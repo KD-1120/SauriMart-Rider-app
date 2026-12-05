@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saurimart_navigation/navigation_view.dart' show registerNavigationLicenses;
+import 'package:saurimart_rider/features/settings/rider_licenses.dart';
 import 'package:saurimart_rider/features/settings/rider_settings.dart';
 
 void main() {
@@ -37,6 +38,6 @@ void main() {
     await tester.tap(row);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(LicensePage), findsOneWidget);
+    expect(find.byType(RiderLicenses), findsOneWidget);
   });
 }
