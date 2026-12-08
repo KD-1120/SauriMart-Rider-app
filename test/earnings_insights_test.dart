@@ -46,7 +46,9 @@ void main() {
 
     await tester.tap(find.text('Set a weekly goal'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '20');
+    expect(find.text('Your weekly goal'), findsOneWidget);
+    await tester.tap(find.text('20'));
+    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('6 of 20 deliveries'), findsOneWidget);

@@ -305,16 +305,16 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settle(tester);
     expect(find.textContaining('Last confirmed:'), findsOneWidget);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -500));
     await settle(tester);
     expect(find.text('Delivery actions are unavailable until the current status is confirmed.'), findsOneWidget);
     gateway.offline = false;
-    await tester.drag(find.byType(ListView).last, const Offset(0, 500));
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 500));
     await settle(tester);
     await tester.tap(find.text('Refresh delivery'));
     await settle(tester);
     expect(find.textContaining('Last confirmed:'), findsNothing);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -500));
     await settle(tester);
     expect(find.byType(SlideToConfirm), findsOneWidget);
   });
@@ -538,12 +538,7 @@ void main() {
     );
     await tester.tap(find.text('Store is closed'));
     await tester.pump();
-    await tester.scrollUntilVisible(
-      find.text('Report problem'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.text('Report problem'));
+    await tester.tap(find.text('Continue  →'));
     await settle(tester);
     await tester.tap(find.text('Report'));
     await settle(tester);

@@ -54,6 +54,8 @@ class RiderProfile extends StatelessWidget {
     this.identityGateway,
     this.appConfig = const RiderAppConfig(),
     this.session,
+    this.isOnline,
+    this.setOnline,
   });
   final String name;
   final String email;
@@ -78,6 +80,8 @@ class RiderProfile extends StatelessWidget {
   final IdentitySubmissionGateway? identityGateway;
   final RiderAppConfig appConfig;
   final RiderSession? session;
+  final bool Function()? isOnline;
+  final Future<void> Function(bool)? setOnline;
 
   void _open(BuildContext context, String title) {
     if (title == 'Chat with Support' && onContactSupport != null) {
@@ -128,7 +132,7 @@ class RiderProfile extends StatelessWidget {
     if (title == 'Availability & Shifts' && session != null) {
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => RiderAvailabilityScreen(gateway: ServerAvailabilityGateway(session!)),
+          builder: (_) => RiderAvailabilityScreen(gateway: ServerAvailabilityGateway(session!), isOnline: isOnline, setOnline: setOnline),
         ),
       );
       return;

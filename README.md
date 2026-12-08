@@ -58,12 +58,12 @@ Client-side geofencing on location fixes speaks "approaching" and "arrived" cues
 
 ## Maps and navigation
 
-Maps use Google Maps through `google_navigation_flutter`'s map view (`lib/shared/widgets/sauri_map.dart`). In-app navigation uses the Google Navigation SDK (`lib/features/navigation/google_guidance_screen.dart`). It routes motorbikes as two-wheelers, continues in the background, and hands arrival back to the delivery screen. If it can't start, it offers the maps app. Google is the default navigation choice when the build enables it, and SauriMart Navigation stays opt-in behind its flags.
+Maps use Google Maps through `google_navigation_flutter`'s map view (`lib/shared/widgets/sauri_map.dart`). In-app navigation uses the Google Navigation SDK (`lib/features/navigation/google_guidance_screen.dart`). It routes motorbikes as two-wheelers, continues in the background, and hands arrival back to the delivery screen. If it can't start, it offers the maps app. Google is the default navigation choice. Both in-app engines are included by default, but still require the delivery-service remote switches; SauriMart also requires its routing service. Either engine can be excluded with its `GOOGLE_NAVIGATION_ENABLED=false` or `SAURIMART_GUIDANCE_ENABLED=false` Dart define.
 
 The keys live in `saurimart-dispatch` ("SauriMart Rider Android/iOS (Maps + Navigation)"). Each is restricted to `com.saurimart.rider` (plus the signing SHA-1s on Android) and to the Maps and Navigation SDKs. They're read from `android/secrets.properties` and `ios/Flutter/Secrets.xcconfig` (both git-ignored), or from the `GOOGLE_NAVIGATION_ANDROID_KEY` and `GOOGLE_NAVIGATION_IOS_KEY` environment variables in CI. The server must also enable Google navigation per country (`NAV_GOOGLE_ENABLED_GH` / `_NG` via `PATCH /admin/settings/navigation`).
 
 Release APK:
 
 ```
-flutter build apk --release --dart-define=GOOGLE_NAVIGATION_ENABLED=true
+flutter build apk --release
 ```

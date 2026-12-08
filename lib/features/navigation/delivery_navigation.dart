@@ -185,7 +185,7 @@ Future<GuidanceResult?> openDeliveryNavigation(
     final remote = await NavigationRemoteConfig.instance.load();
     if (!context.mounted) return null;
     if (choice == RiderNavigationApp.google) {
-      if (!const bool.fromEnvironment('GOOGLE_NAVIGATION_ENABLED')) {
+      if (!const bool.fromEnvironment('GOOGLE_NAVIGATION_ENABLED', defaultValue: true)) {
         notice('Google Navigation is unavailable on this build.');
         return null;
       }
@@ -195,7 +195,7 @@ Future<GuidanceResult?> openDeliveryNavigation(
       }
       return await _openGoogle(context, destination, deliveryId: deliveryId, pickup: pickup);
     }
-    if (!const bool.fromEnvironment('SAURIMART_GUIDANCE_ENABLED') || navigationMapProvider == null) {
+    if (!const bool.fromEnvironment('SAURIMART_GUIDANCE_ENABLED', defaultValue: true) || navigationMapProvider == null) {
       notice('SauriMart Navigation is unavailable on this build.');
       return null;
     }
@@ -229,7 +229,7 @@ Future<GuidanceResult?> openDeliveryNavigation(
     final telemetry = NavigationTelemetry(deliveryId: deliveryId, engine: 'SAURIMART', pickup: pickup);
     // Offered when SauriMart can't find a route; Google must be on in this
     // build and not paused remotely.
-    final googleAvailable = const bool.fromEnvironment('GOOGLE_NAVIGATION_ENABLED') && remote.google;
+    final googleAvailable = const bool.fromEnvironment('GOOGLE_NAVIGATION_ENABLED', defaultValue: true) && remote.google;
     var openedMapsApp = false;
     String? lastStep;
     void stepNotice(NavigationSnapshot s) {

@@ -437,7 +437,26 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
     const SizedBox(height: 28),
     const Center(child: CircularProgressIndicator()),
   ];
-  List<Widget> _running() => [
+  List<Widget> _running() {
+    final endsAt = _match!.endsAt;
+    if (endsAt != null && !DateTime.now().isBefore(endsAt)) return _selecting();
+    return _runningOpen();
+  }
+
+  /// Bidding has closed; the result follows within about a second.
+  List<Widget> _selecting() => [
+    _hero(
+      const SizedBox(
+        width: 64,
+        height: 64,
+        child: CircularProgressIndicator(strokeWidth: 5, color: riderAccent),
+      ),
+      'Selecting a rider…',
+      'Bidding has closed. Your result is on its way.',
+    ),
+  ];
+
+  List<Widget> _runningOpen() => [
     _hero(
       const Icon(Icons.delivery_dining, color: riderAccent, size: 90),
       'You’re in the running',
@@ -583,9 +602,15 @@ class _RequestDetails extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 7),
-                  Text(context.l10n.deliveryOfferPickup(request.pickup, request.pickupDistance)),
                   Text(
-                    context.l10n.deliveryOfferDropOff(request.dropoff, request.dropoffDistance),
+                    request.pickupDistance.isEmpty
+                        ? 'Pickup: ${request.pickup}'
+                        : context.l10n.deliveryOfferPickup(request.pickup, request.pickupDistance),
+                  ),
+                  Text(
+                    request.dropoffDistance.isEmpty
+                        ? 'Drop-off: ${request.dropoff}'
+                        : context.l10n.deliveryOfferDropOff(request.dropoff, request.dropoffDistance),
                   ),
                 ],
               ),
@@ -595,16 +620,21 @@ class _RequestDetails extends StatelessWidget {
         const Divider(height: 24),
         Row(
           children: [
-            const Icon(Icons.schedule, color: riderInk, size: 19),
-            const SizedBox(width: 8),
-            Text('~ ${request.duration}'),
-            const SizedBox(width: 18),
-            const Icon(Icons.route_outlined, color: riderInk, size: 19),
-            const SizedBox(width: 8),
-            Expanded(child: Text(request.distance)),
+            if (request.duration.isNotEmpty) ...[
+              const Icon(Icons.schedule, color: riderInk, size: 19),
+              const SizedBox(width: 8),
+              Text('~ ${request.duration}'),
+              const SizedBox(width: 18),
+            ],
+            if (request.distance.isNotEmpty) ...[
+              const Icon(Icons.route_outlined, color: riderInk, size: 19),
+              const SizedBox(width: 8),
+              Text(request.distance),
+            ],
+            const Spacer(),
             Text(
               request.amount == '—'
-                  ? 'Unavailable'
+                  ? ''
                   : '${riderCurrencySymbol(request.currency)}${request.amount}',
               style: const TextStyle(fontFamily: 'Boing', color: riderInk),
             ),

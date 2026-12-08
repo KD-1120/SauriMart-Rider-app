@@ -473,13 +473,68 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('NEW DELIVERY REQUEST'), findsOneWidget);
-      expect(find.text('850 m'), findsOneWidget);
+      expect(find.text('850 m away'), findsOneWidget);
       expect(find.textContaining('18.50'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^2\d seconds left$')), findsOneWidget);
       await tester.tap(find.text('View request'));
       await tester.pump();
       expect(opened, ['o1']);
       expect(hub.incoming, isNull);
+      hub.dispose();
+    });
+
+    testWidgets('the request card leads with pay and the route, with no placeholders', (
+      tester,
+    ) async {
+      final hub = SauriNotificationHub();
+      await tester.pumpWidget(host(hub));
+      hub.receive(
+        _push(
+          'delivery_offer',
+          id: 'o2',
+          data: {
+            'expires_at': DateTime.now()
+                .add(const Duration(seconds: 25))
+                .toUtc()
+                .toIso8601String(),
+            'pickup_distance_m': '523',
+            'estimated_earnings': '10.01',
+            'currency': 'GHS',
+            'merchant': 'Kass Kitchen',
+            'pickup_address': 'Kass Towers, Airport West',
+            'delivery_address': 'Mirage Residence, Airport Residential',
+            'trip_distance_m': '2400',
+            'trip_duration_s': '540',
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('10.01'), findsOneWidget);
+      expect(find.text('Kass Kitchen'), findsOneWidget);
+      expect(find.text('523 m away'), findsOneWidget);
+      expect(find.text('Kass Towers, Airport West'), findsOneWidget);
+      expect(find.text('Mirage Residence, Airport Residential'), findsOneWidget);
+      expect(find.text('2.4 km'), findsOneWidget);
+      expect(find.text('9 min'), findsOneWidget);
+      expect(find.text('See offer'), findsNothing);
+      expect(find.text('Nearby'), findsNothing);
+      hub.dispose();
+    });
+
+    testWidgets('a request without details shows its message instead of placeholders', (
+      tester,
+    ) async {
+      final hub = SauriNotificationHub();
+      await tester.pumpWidget(host(hub));
+      hub.receive(_push('delivery_offer', id: 'o3', data: {
+        'expires_at': DateTime.now().add(const Duration(seconds: 25)).toUtc().toIso8601String(),
+      }));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Body delivery_offer'), findsOneWidget);
+      expect(find.text('See offer'), findsNothing);
+      expect(find.text('Nearby'), findsNothing);
       hub.dispose();
     });
 

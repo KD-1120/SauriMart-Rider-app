@@ -17,6 +17,12 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <meta-data android:name="com.google.android.geo.API_KEY" android:value="${navigationKey}" />
+        <!-- Google Maps is a SurfaceView platform view. On some devices Impeller's
+             Vulkan backend downloads the map (Google logs a 200) but never
+             composites it, leaving a blank screen. OpenGL ES composites it. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.ImpellerBackend"
+            android:value="opengles" />
         <!-- FCM pushes that name no channel or icon (channels are created in
              lib/features/notifications/sauri_push_service.dart). -->
         <meta-data

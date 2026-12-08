@@ -75,6 +75,25 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
   String? _supportEmail;
   int _refreshSequence = 0;
   Timer? _poll, _tick;
+
+  /// The sheet opens at [_sheetDefault] and can only be pulled down, to a
+  /// summary showing the stage title and pay ([_collapsedPx], measured).
+  static const _sheetDefault = 0.52;
+  final _sheetController = DraggableScrollableController();
+  final _sheetKey = GlobalKey();
+  final _summaryKey = GlobalKey();
+  double? _collapsedPx;
+  double _collapsedFraction = 0.2;
+
+  /// True while the sheet is pulled down to its summary; shows a quick
+  /// Navigate button there instead of the full action row.
+  bool _sheetCollapsed = false;
+
+  void _onSheetMoved() {
+    if (!_sheetController.isAttached) return;
+    final collapsed = _sheetController.size < (_collapsedFraction + _sheetDefault) / 2;
+    if (collapsed != _sheetCollapsed && mounted) setState(() => _sheetCollapsed = collapsed);
+  }
   StreamSubscription<SauriNotification>? _pushes;
   late final GeofenceMonitor _geofence;
   final _checked = <String>{};
@@ -118,6 +137,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
   @override
   void initState() {
     super.initState();
+    _sheetController.addListener(_onSheetMoved);
     WidgetsBinding.instance.addObserver(this);
     final worker = RiderLocationWorker.instance;
     _geofence = GeofenceMonitor(
@@ -327,6 +347,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
     _poll?.cancel();
     _tick?.cancel();
     _pushes?.cancel();
+    _sheetController.dispose();
     _geofence.removeListener(_onGeofence);
     _geofence.dispose();
     super.dispose();
@@ -438,8 +459,9 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
         children: [
           Positioned.fill(
             child: SauriMap(
+              // Both ends of the trip are always pinned: the store and the drop-off(s).
               pins: [
-                if (toPickupLeg && stop.pickup != null)
+                if (stop.pickup != null)
                   SauriMapPin(
                     id: 'pickup',
                     latitude: stop.pickup!.latitude,
@@ -500,46 +522,185 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
               ),
             ),
           ),
-          DraggableScrollableSheet(
-            initialChildSize: 0.52,
-            minChildSize: 0.3,
-            maxChildSize: 0.92,
-            // A Material surface (not a decorated box) so list tiles keep their ink.
-            builder: (context, controller) => Material(
-              color: Colors.white,
-              elevation: 0,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              clipBehavior: Clip.antiAlias,
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView(
-                  controller: controller,
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-                  children: _sheet(job, stop),
-                ),
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final height = constraints.maxHeight;
+              // The summary plus the system navigation bar, which overlaps the sheet's bottom.
+              final summaryPx = (_collapsedPx ?? 120) + MediaQuery.viewPaddingOf(context).bottom;
+              final collapsed = (summaryPx / height).clamp(0.1, _sheetDefault - 0.05);
+              _collapsedFraction = collapsed;
+              return DraggableScrollableSheet(
+                controller: _sheetController,
+                initialChildSize: _sheetDefault,
+                minChildSize: collapsed,
+                // The default position is also the highest: the sheet never covers the map further.
+                maxChildSize: _sheetDefault,
+                snap: true,
+                builder: (context, controller) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) => _measureSummary(controller));
+                  return _sheetSurface(controller, job, stop, collapsed);
+                },
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  List<Widget> _sheet(DeliveryJob job, DeliveryStop stop) {
+  /// Measures where the stage title and pay end, so the collapsed sheet shows
+  /// exactly that. Only measured with the list scrolled to the top.
+  void _measureSummary(ScrollController list) {
+    if (!mounted || (list.hasClients && list.offset > 0)) return;
+    final sheet = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
+    final summary = _summaryKey.currentContext?.findRenderObject() as RenderBox?;
+    if (sheet == null || summary == null || !sheet.hasSize || !summary.hasSize) return;
+    final bottom = summary.localToGlobal(Offset(0, summary.size.height), ancestor: sheet).dy + 18;
+    if (_collapsedPx == null || (bottom - _collapsedPx!).abs() > 2) {
+      setState(() => _collapsedPx = bottom);
+    }
+  }
+
+  void _toggleSheet(double collapsed) {
+    if (!_sheetController.isAttached) return;
+    final open = _sheetController.size > (collapsed + _sheetDefault) / 2;
+    _sheetController.animateTo(
+      open ? collapsed : _sheetDefault,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Widget _sheetSurface(ScrollController controller, DeliveryJob job, DeliveryStop stop, double collapsed) =>
+            // A Material surface (not a decorated box) so list tiles keep their ink.
+            Material(
+              key: _sheetKey,
+              color: Colors.white,
+              elevation: 0,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              clipBehavior: Clip.antiAlias,
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: Builder(builder: (context) {
+                  final parts = _sheet(job, stop, onHandleTap: () => _toggleSheet(collapsed));
+                  // One scrollable so dragging anywhere still resizes the sheet.
+                  return CustomScrollView(
+                    controller: controller,
+                    slivers: [
+                      PinnedHeaderSliver(
+                        child: ColoredBox(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: parts.header,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                        sliver: SliverList(delegate: SliverChildListDelegate(parts.body)),
+                      ),
+                    ],
+                  );
+                }),
+              ),
+            );
+
+  /// The sheet in two parts: [header] stays pinned at the top (handle and the
+  /// one-line summary, which is all the collapsed sheet shows); [body] scrolls.
+  ({List<Widget> header, List<Widget> body}) _sheet(DeliveryJob job, DeliveryStop stop, {VoidCallback? onHandleTap}) {
     final stage = stop.stage;
     final toPickupLeg = stage == DeliveryStage.toPickup || stage == DeliveryStage.atPickup;
     final distance = _geofence.distanceMeters;
     final inRange = _geofence.withinActionRange;
     final allowed = _config.proximityRadiusM.round();
-    return [
-      Center(
-        child: Container(
-          width: 40,
-          height: 4,
-          margin: const EdgeInsets.only(bottom: 14),
-          decoration: BoxDecoration(color: riderBorder, borderRadius: BorderRadius.circular(2)),
+    final header = <Widget>[
+      // Tap the handle to collapse or restore the sheet (dragging works too).
+      Semantics(
+        button: true,
+        label: 'Collapse or expand delivery details',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onHandleTap,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 14),
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: riderBorder, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+          ),
         ),
       ),
+      Row(
+        key: _summaryKey,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stageTitle(stage),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: 'Boing', fontSize: 21, color: riderInk),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    stop.label,
+                    if (distance != null)
+                      _geofence.zone == GeofenceZone.arrived ? 'You’re here' : '${formatDistance(distance)} away',
+                  ].join(' · '),
+                  style: const TextStyle(color: flowMuted, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          if (stop.earningsText != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: const Color(0xFFE8F6EC), borderRadius: BorderRadius.circular(20)),
+              child: Text(stop.earningsText!, style: const TextStyle(color: Color(0xFF11783D), fontSize: 13)),
+            ),
+          // Collapsed, the sheet is a one-line summary: keep the main action in reach.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            child: _sheetCollapsed && (toPickupLeg ? stop.pickup : stop.dropoff) != null
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 10),
+                    child: Material(
+                      color: riderAccent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => _navigate(job, stop),
+                        child: Padding(
+                          padding: const EdgeInsets.all(11),
+                          child: Icon(
+                            Icons.navigation_rounded,
+                            color: Colors.white,
+                            size: 22,
+                            semanticLabel: context.l10n.activeDeliveryNavigate,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+    ];
+    final body = <Widget>[
       if (_unconfirmed) ...[
         FlowNotice('Connection unavailable or update unconfirmed. Last confirmed: ${_confirmedAt?.toLocal().toString().substring(0, 16) ?? 'unknown'}. Reconnect and refresh before updating this delivery.'),
         TextButton(onPressed: _refresh, child: Text(context.l10n.activeDeliveryRefreshDelivery)),
@@ -560,39 +721,8 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
         if (_supportEmail != null) Text(context.l10n.activeDeliveryYourEmailAppNeedsA),
         const SizedBox(height: 8),
       ],
+      const SizedBox(height: 4),
       StageTimeline(stage: stage),
-      const SizedBox(height: 16),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  stageTitle(stage),
-                  style: const TextStyle(fontFamily: 'Boing', fontSize: 23, color: riderInk),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  [
-                    stop.label,
-                    if (distance != null)
-                      _geofence.zone == GeofenceZone.arrived ? 'You’re here' : '${formatDistance(distance)} away',
-                  ].join(' · '),
-                  style: const TextStyle(color: flowMuted, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-          if (stop.earningsText != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: const Color(0xFFE8F6EC), borderRadius: BorderRadius.circular(20)),
-              child: Text(stop.earningsText!, style: const TextStyle(color: Color(0xFF11783D), fontSize: 13)),
-            ),
-        ],
-      ),
       const SizedBox(height: 14),
       _place(
         icon: toPickupLeg ? Icons.storefront_rounded : Icons.home_rounded,
@@ -653,6 +783,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
       const SizedBox(height: 16),
       ..._primary(job, stop, inRange, allowed),
     ];
+    return (header: header, body: body);
   }
 
   List<Widget> _primary(DeliveryJob job, DeliveryStop stop, bool inRange, int allowed) {

@@ -15,6 +15,10 @@ class _Store implements NavigationPreferenceStore {
 }
 
 void main() {
+  test('default navigation uses the bundled Google guidance', () {
+    expect(DeviceNavigationPreferenceStore.defaultNavigationApp, RiderNavigationApp.google);
+  });
+
   testWidgets('selection is saved and restored when the screen is reopened', (
     tester,
   ) async {

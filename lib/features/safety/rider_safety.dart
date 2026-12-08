@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/rider_services.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../../l10n/l10n.dart';
 
 /// What the rider says is happening; matches the service's SOS kinds.
@@ -273,105 +274,267 @@ class _RiderSafetyScreenState extends State<RiderSafetyScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: riderSurface,
-    appBar: AppBar(backgroundColor: riderSurface, title: Text(context.l10n.safetyScreenTitle)),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
-      children: [
-        if (_sos == _SosState.sent) _sentBanner() else ..._sosControls(),
-        const SizedBox(height: 24),
-        _action(Icons.local_phone_outlined, context.l10n.safetyCallEmergency, context.l10n.safetyCallEmergencySubtitle(emergencyNumber),
-            () => _open(Uri(scheme: 'tel', path: emergencyNumber)), color: _danger),
-        if (_safetyLine != null)
-          _action(Icons.support_agent_outlined, 'Call SauriMart safety line', _safetyLine!,
-              () => _open(Uri(scheme: 'tel', path: _safetyLine))),
-        _action(Icons.share_location_outlined, 'Share my trip',
-            _contact == null ? 'Add a trusted contact to text your location' : 'Text your location to ${_contact!.name.isEmpty ? _contact!.phone : _contact!.name}',
-            _shareTrip),
-        _action(Icons.person_outline, _contact == null ? 'Add trusted contact' : 'Change trusted contact',
-            'Kept on this phone only', _editContact),
-        const SizedBox(height: 16),
-        Text(
-          context.l10n.safetyForALostOrderPayment,
-          style: TextStyle(color: Color(0xFF5B6B7A), fontSize: 13),
-        ),
-      ],
-    ),
-  );
-
-  List<Widget> _sosControls() => [
-    Text(context.l10n.safetyWhatIsHappening, style: TextStyle(fontWeight: FontWeight.w700, color: riderInk)),
-    const SizedBox(height: 8),
-    Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final k in SosKind.values)
-        ChoiceChip(
-          avatar: Icon(k.icon, size: 18),
-          label: Text(k.label),
-          selected: _kind == k,
-          onSelected: (on) => setState(() => _kind = on ? k : null),
-        ),
-    ]),
-    const SizedBox(height: 18),
-    Semantics(
-      button: true,
-      label: context.l10n.safetyHoldToSendSos,
-      onLongPress: _sendSos,
-      child: GestureDetector(
-        onLongPress: _sendSos,
-        child: Container(
-          height: 120,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: _danger, borderRadius: BorderRadius.circular(20)),
-          child: _sos == _SosState.sending
-              ? const CircularProgressIndicator(color: Colors.white)
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Text('SOS', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 4)),
-                  const SizedBox(height: 4),
-                  Text(context.l10n.safetyHoldForSos, style: const TextStyle(color: Colors.white)),
-                ]),
-        ),
+    backgroundColor: Colors.white,
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        children: [
+          RiderPageHeader(
+            title: context.l10n.safetyScreenTitle,
+            subtitle: 'Emergency help and trip sharing',
+            onBack: () => Navigator.maybePop(context),
+          ),
+          const SizedBox(height: 22),
+          _card(child: _sos == _SosState.sent ? _sentPanel() : _sosPanel()),
+          const SizedBox(height: 24),
+          _sectionLabel('Call for help'),
+          _card(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              _action(
+                Icons.local_phone_rounded,
+                context.l10n.safetyCallEmergency,
+                context.l10n.safetyCallEmergencySubtitle(emergencyNumber),
+                () => _open(Uri(scheme: 'tel', path: emergencyNumber)),
+                color: _danger,
+              ),
+              if (_safetyLine != null) ...[
+                const Divider(height: 1, indent: 72),
+                _action(Icons.support_agent_rounded, 'Call SauriMart safety line', _safetyLine!,
+                    () => _open(Uri(scheme: 'tel', path: _safetyLine))),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 24),
+          _sectionLabel('Trip sharing'),
+          _card(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              _action(
+                Icons.share_location_rounded,
+                'Share my trip',
+                _contact == null
+                    ? 'Add a trusted contact to text your location'
+                    : 'Text your location to ${_contact!.name.isEmpty ? _contact!.phone : _contact!.name}',
+                _shareTrip,
+                color: const Color(0xFF145B83),
+              ),
+              const Divider(height: 1, indent: 72),
+              _action(
+                Icons.person_rounded,
+                _contact == null ? 'Add trusted contact' : 'Change trusted contact',
+                'Kept on this phone only',
+                _editContact,
+              ),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          _note(Icons.help_outline_rounded, context.l10n.safetyForALostOrderPayment),
+        ],
       ),
     ),
-    const SizedBox(height: 8),
-    Text(
-      context.l10n.safetySendsYourLocationToThe,
-      style: TextStyle(color: Color(0xFF5B6B7A), fontSize: 13),
-    ),
-  ];
+  );
 
-  Widget _sentBanner() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(color: const Color(0xFFFFF3F1), borderRadius: BorderRadius.circular(16), border: Border.all(color: _danger)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.notifications_active_outlined, color: _danger),
-        const SizedBox(width: 8),
-        Expanded(child: Text(context.l10n.safetyAlerted, style: const TextStyle(fontWeight: FontWeight.w800, color: _danger))),
-      ]),
-      const SizedBox(height: 6),
-      Text(_markedSafe
-          ? 'Thanks. The team has been told you are safe and will close the alert.'
-          : 'They have your location and will contact you. If you are in danger, call $emergencyNumber.'),
-      const SizedBox(height: 12),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        if (!_markedSafe)
-          FilledButton(onPressed: _markSafe, child: Text(context.l10n.safetyImSafe)),
-        TextButton(onPressed: _sendSos, child: Text(context.l10n.safetySendAgain)),
-      ]),
+  Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.all(18)}) => Container(
+    padding: padding,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: riderBorder),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
+
+  Widget _sectionLabel(String text) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: riderInk),
+    ),
+  );
+
+  Widget _note(IconData icon, String text) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: riderSurface, borderRadius: BorderRadius.circular(8)),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: 20, color: const Color(0xFF145B83)),
+      const SizedBox(width: 10),
+      Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF34465E)))),
     ]),
   );
 
-  Widget _action(IconData icon, String title, String subtitle, VoidCallback onTap, {Color color = riderInk}) => Card(
-    margin: const EdgeInsets.only(bottom: 10),
-    color: Colors.white,
-    elevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: riderBorder)),
-    child: ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
+  Widget _sosPanel() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(children: [
+        const Icon(Icons.emergency_rounded, color: _danger, size: 22),
+        const SizedBox(width: 8),
+        const Expanded(
+          child: Text('Emergency SOS', style: TextStyle(fontFamily: 'Boing', fontSize: 19, color: riderInk)),
+        ),
+      ]),
+      const SizedBox(height: 16),
+      Text(context.l10n.safetyWhatIsHappening,
+          style: const TextStyle(fontWeight: FontWeight.w700, color: riderInk)),
+      const SizedBox(height: 10),
+      LayoutBuilder(builder: (context, constraints) {
+        final width = (constraints.maxWidth - 10) / 2;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final k in SosKind.values) SizedBox(width: width, child: _kindTile(k)),
+        ]);
+      }),
+      const SizedBox(height: 22),
+      Center(child: _sosButton()),
+      const SizedBox(height: 16),
+      _note(Icons.info_outline_rounded, context.l10n.safetySendsYourLocationToThe),
+    ],
+  );
+
+  Widget _kindTile(SosKind k) {
+    final selected = _kind == k;
+    return Material(
+      color: selected ? const Color(0xFFFDECEA) : riderSurface,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => setState(() => _kind = selected ? null : k),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: selected ? _danger : riderBorder, width: selected ? 1.5 : 1),
+          ),
+          child: Row(children: [
+            Icon(k.icon, size: 20, color: selected ? _danger : riderInk),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                k.label,
+                maxLines: 2,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? _danger : riderInk,
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _sosButton() => Semantics(
+    button: true,
+    label: context.l10n.safetyHoldToSendSos,
+    onLongPress: _sendSos,
+    child: GestureDetector(
+      onLongPress: _sendSos,
+      child: Container(
+        width: 116,
+        height: 116,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: _danger),
+        child: _sos == _SosState.sending
+            ? const CircularProgressIndicator(color: Colors.white)
+            : const Text('SOS',
+                style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
+      ),
+    ),
+  )._withCaption(context.l10n.safetyHoldForSos);
+
+  Widget _sentPanel() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _markedSafe ? const Color(0xFFE8F6EC) : const Color(0xFFFDECEA),
+          ),
+          child: Icon(
+            _markedSafe ? Icons.verified_user_rounded : Icons.notifications_active_rounded,
+            color: _markedSafe ? const Color(0xFF11783D) : _danger,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(context.l10n.safetyAlerted,
+              style: const TextStyle(fontFamily: 'Boing', fontSize: 18, color: riderInk)),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      Text(
+        _markedSafe
+            ? 'Thanks. The team has been told you are safe and will close the alert.'
+            : 'They have your location and will contact you. If you are in danger, call $emergencyNumber.',
+        style: const TextStyle(height: 1.4, color: Color(0xFF34465E)),
+      ),
+      const SizedBox(height: 16),
+      Row(children: [
+        if (!_markedSafe) ...[
+          Expanded(
+            child: FilledButton(
+              onPressed: _markSafe,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF11783D),
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: Text(context.l10n.safetyImSafe),
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _sendSos,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _danger,
+              side: const BorderSide(color: _danger),
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            child: Text(context.l10n.safetySendAgain),
+          ),
+        ),
+      ]),
+    ],
+  );
+
+  Widget _action(IconData icon, String title, String subtitle, VoidCallback onTap, {Color color = riderInk}) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: .1)),
+          child: Icon(icon, color: color, size: 22),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: color == _danger ? _danger : riderInk)),
+            const SizedBox(height: 2),
+            Text(subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF526581))),
+          ]),
+        ),
+        const Icon(Icons.chevron_right_rounded, color: Color(0xFF8A99AB)),
+      ]),
     ),
   );
+}
+
+extension on Widget {
+  /// Puts a small caption under the SOS button.
+  Widget _withCaption(String caption) => Column(mainAxisSize: MainAxisSize.min, children: [
+    this,
+    const SizedBox(height: 6),
+    Text(caption, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC62828))),
+  ]);
 }

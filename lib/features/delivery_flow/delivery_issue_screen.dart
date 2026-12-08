@@ -108,16 +108,38 @@ class _DeliveryIssueScreenState extends State<DeliveryIssueScreen> {
   Widget build(BuildContext context) {
     final issues = issuesFor(widget.stop.stage);
     return Scaffold(
-      backgroundColor: riderSurface,
-      appBar: AppBar(backgroundColor: riderSurface, title: Text(context.l10n.deliveryIssueCanTCompleteDelivery)),
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        bottom: false,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 20, 14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.maybePop(context),
+                icon: const Icon(Icons.arrow_back, color: riderInk),
+              ),
+              const SizedBox(width: 4),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const SizedBox(height: 10),
+                Text(context.l10n.deliveryIssueCanTCompleteDelivery,
+                  style: const TextStyle(fontFamily: 'Boing', fontSize: 22, color: riderInk)),
+                const SizedBox(height: 6),
+                const Text('Tell us what happened with this order.',
+                  style: TextStyle(color: Color(0xFF526581), fontSize: 13)),
+                const SizedBox(height: 8),
+                Text(widget.stop.label, style: const TextStyle(color: riderInk, fontSize: 12, fontWeight: FontWeight.w600)),
+              ])),
+              Image.asset('assets/brand/delivery-issue-illustration.png', width: 86, height: 86),
+            ]),
+          ),
+          Expanded(child: Container(
+            decoration: const BoxDecoration(color: Colors.white),
+            child: Column(children: [
+          Expanded(child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           children: [
-            Text(context.l10n.deliveryIssueWhatSTheProblem, style: TextStyle(fontFamily: 'Boing', fontSize: 22, color: riderInk)),
-            const SizedBox(height: 4),
-            Text(widget.stop.label, style: const TextStyle(color: flowMuted)),
-            const SizedBox(height: 16),
             RadioGroup<DeliveryIssue>(
               groupValue: _issue,
               onChanged: (value) => setState(() => _issue = value),
@@ -125,49 +147,61 @@ class _DeliveryIssueScreenState extends State<DeliveryIssueScreen> {
                 children: [
                   for (final issue in issues)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: 5),
                       child: Material(
                         color: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(8),
                           side: BorderSide(color: _issue == issue ? riderAccent : riderBorder),
                         ),
                         child: RadioListTile<DeliveryIssue>(
                           value: issue,
                           activeColor: riderAccent,
-                          secondary: Icon(issue.icon, color: riderAccent),
-                          title: Text(issue.label, style: const TextStyle(color: riderInk)),
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                          secondary: Container(width: 38, height: 30,
+                            decoration: BoxDecoration(color: riderSurface, borderRadius: BorderRadius.circular(8)),
+                            child: Icon(issue.icon, color: riderInk, size: 19)),
+                          title: Text(issue.label, style: const TextStyle(color: riderInk, fontSize: 12, fontWeight: FontWeight.w500)),
                         ),
                       ),
                     ),
                 ],
               ),
             ),
+            if (_issue != null) ...[
             const SizedBox(height: 8),
             TextField(
               controller: _note,
               maxLength: 300,
               maxLines: 3,
               decoration: InputDecoration(
-                labelText: context.l10n.deliveryIssueAddDetailsOptional,
+                labelText: _issue!.code == 'OTHER' ? 'Tell us what happened' : context.l10n.deliveryIssueAddDetailsOptional,
                 border: OutlineInputBorder(),
                 filled: true,
                 fillColor: Colors.white,
               ),
             ),
+            ],
             if (_error != null) ...[const SizedBox(height: 8), FlowNotice(_error!)],
-            const SizedBox(height: 16),
-            FilledButton(
+          ],
+        )),
+        Container(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.paddingOf(context).bottom),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF0F0F0)))),
+          child: FilledButton(
               onPressed: _busy || _issue == null ? null : _submit,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFAF322B),
-                minimumSize: const Size.fromHeight(52),
+                backgroundColor: const Color(0xFFFF7900),
+                minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              child: Text(_busy ? 'Reporting…' : 'Report problem'),
+              child: Text(_busy ? 'Reporting…' : 'Continue  →'),
             ),
-          ],
         ),
+        ]))),
+        ]),
       ),
     );
   }

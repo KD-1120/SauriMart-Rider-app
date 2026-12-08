@@ -1088,6 +1088,8 @@ class _RiderHomeState extends State<RiderHome> {
                     if (!_settings && _tab == 3)
                       RiderProfile(
                         session: widget.session,
+                        isOnline: () => _online,
+                        setOnline: _setOnline,
                         appConfig: widget.appConfig,
                         verificationStatus: widget.verificationStatus,
                         vehicleAdded:

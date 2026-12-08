@@ -397,12 +397,16 @@ class _RequestCard extends StatelessWidget {
                   _location(
                     Icons.location_on,
                     _navy,
-                    '${request.pickup} (${request.pickupDistance})',
+                    request.pickupDistance.isEmpty
+                        ? request.pickup
+                        : '${request.pickup} (${request.pickupDistance})',
                   ),
                   _location(
                     Icons.location_on,
                     _orange,
-                    '${request.dropoff} (${request.dropoffDistance})',
+                    request.dropoffDistance.isEmpty
+                        ? request.dropoff
+                        : '${request.dropoff} (${request.dropoffDistance})',
                   ),
                 ],
               ),
@@ -410,7 +414,7 @@ class _RequestCard extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               request.amount == '—'
-                  ? 'Unavailable'
+                  ? ''
                   : '${riderCurrencySymbol(request.currency)}${request.amount}',
               style: const TextStyle(color: _navy, fontSize: 14),
             ),
@@ -439,7 +443,11 @@ class _RequestCard extends StatelessWidget {
                     const SizedBox(width: 7),
                     Flexible(
                       child: Text(
-                        '~ ${request.duration}    |    ${request.distance}',
+                        [
+                          if (request.duration.isNotEmpty)
+                            '~ ${request.duration}',
+                          if (request.distance.isNotEmpty) request.distance,
+                        ].join('    |    '),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: _navy, fontSize: 13),
                       ),

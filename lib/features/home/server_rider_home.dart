@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -74,10 +75,87 @@ int _minor(dynamic value, [String field = 'amount']) {
 
 DateTime _date(dynamic value) => DateTime.parse(value as String).toLocal();
 
+/// "850 m" or "2.4 km"; empty when unknown, so screens can leave it out.
+String distanceLabel(Object? meters, {bool approximate = false}) {
+  final m = meters is num ? meters.toDouble() : double.tryParse('${meters ?? ''}');
+  if (m == null || !m.isFinite || m < 0) return '';
+  final text = m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';
+  return approximate ? '~$text' : text;
+}
+
+/// "9 min"; empty when unknown.
+String minutesLabel(Object? seconds) {
+  final s = seconds is num ? seconds.toDouble() : double.tryParse('${seconds ?? ''}');
+  if (s == null || !s.isFinite || s <= 0) return '';
+  return '${math.max(1, (s / 60).round())} min';
+}
+
+/// Straight-line distance in metres, used only when the trip was not routed.
+double? _straightLineMeters(Object? lat1, Object? lng1, Object? lat2, Object? lng2) {
+  if (lat1 is! num || lng1 is! num || lat2 is! num || lng2 is! num) return null;
+  const earth = 6371000.0;
+  double rad(num d) => d * math.pi / 180;
+  final dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+  final a = math.pow(math.sin(dLat / 2), 2) +
+      math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dLng / 2), 2);
+  return 2 * earth * math.asin(math.min(1, math.sqrt(a)));
+}
+
+/// A delivery request as the rider sees it, from a /rider/deliveries row.
+/// Facts the service did not send are left empty rather than "Unavailable".
+DeliveryRequest deliveryRequestFromRow(Map<String, dynamic> row, String currency) {
+  final routed = distanceLabel(row['trip_distance_m']);
+  final trip = routed.isNotEmpty
+      ? routed
+      : distanceLabel(
+          _straightLineMeters(row['pickup_latitude'], row['pickup_longitude'],
+              row['delivery_latitude'], row['delivery_longitude']),
+          approximate: true,
+        );
+  final earning = row['rider_earning'];
+  final amount = earning is num
+      ? earning.toStringAsFixed(2)
+      : double.tryParse('${earning ?? ''}')?.toStringAsFixed(2) ?? '\u2014';
+  final merchant = '${row['merchant_name'] ?? ''}'.trim();
+  return DeliveryRequest(
+    id: _text(row['id']),
+    merchant: merchant.isEmpty ? 'Delivery request' : merchant,
+    pickup: _text(row['pickup_address']),
+    dropoff: _text(row['delivery_address']),
+    pickupDistance: distanceLabel(row['pickup_distance_m']),
+    dropoffDistance: trip,
+    duration: minutesLabel(row['trip_duration_s']),
+    distance: trip,
+    amount: amount,
+    icon: Icons.delivery_dining,
+    currency: _text(row['quoted_currency'], currency),
+    pickupLatitude: (row['pickup_latitude'] as num?)?.toDouble(),
+    pickupLongitude: (row['pickup_longitude'] as num?)?.toDouble(),
+    dropoffLatitude: (row['delivery_latitude'] as num?)?.toDouble(),
+    dropoffLongitude: (row['delivery_longitude'] as num?)?.toDouble(),
+  );
+}
+
 class ServerOfferGateway implements DeliveryOfferGateway {
-  ServerOfferGateway(this.session, this.refresh);
+  ServerOfferGateway(this.session, this.refresh, {this.notifications});
   final RiderSession session;
   final Future<void> Function() refresh;
+
+  /// Pushes received while the app is open. "Delivery assigned" or "match
+  /// lost" for the delivery being watched ends the wait at once.
+  final Stream<SauriNotification>? notifications;
+
+  /// When to ask the server again: every 5 seconds while bidding is open, just
+  /// after the window closes (the server decides about a second later), then
+  /// every second until it has.
+  static Duration nextMatchPoll(DateTime? endsAt, DateTime now) {
+    const regular = Duration(seconds: 5);
+    if (endsAt == null) return regular;
+    final untilDecision =
+        endsAt.difference(now) + const Duration(milliseconds: 1300);
+    if (untilDecision <= Duration.zero) return const Duration(seconds: 1);
+    return untilDecision < regular ? untilDecision : regular;
+  }
   String _id(DeliveryRequest request) => Uri.encodeComponent(request.id!);
 
   @override
@@ -123,31 +201,52 @@ class ServerOfferGateway implements DeliveryOfferGateway {
 
   @override
   Stream<MatchUpdate> watchMatch(DeliveryRequest request) async* {
-    while (true) {
-      final status = _object(
-        await session.get('/rider/deliveries/${_id(request)}/auction-status'),
-      );
-      final state = '${status['status']}';
-      if (state == 'ASSIGNED' || state == 'ENDED') {
-        // Auction status alone does not identify the winner: check our own deliveries.
-        final mine = _object(await session.get('/rider/me/deliveries'));
-        final assigned = _rows(mine['data'])
-            .any((row) => row['id'] == request.id);
-        await refresh();
-        yield MatchUpdate(
-          status: assigned ? MatchStatus.assigned : MatchStatus.unavailable,
-        );
-        return;
+    var wake = Completer<void>();
+    final pushes = notifications?.listen((n) {
+      if (n.data['delivery_id'] == request.id &&
+          (n.kind == SauriNotificationKind.deliveryAssigned ||
+              n.kind == SauriNotificationKind.matchLost) &&
+          !wake.isCompleted) {
+        wake.complete();
       }
-      final expires = status['offer_expires_at'];
-      yield MatchUpdate(
-        status: MatchStatus.inRunning,
-        ridersInterested: (status['bidder_count'] as num?)?.toInt(),
-        endsAt: expires is num
+    });
+    try {
+      while (true) {
+        final status = _object(
+          await session.get('/rider/deliveries/${_id(request)}/auction-status'),
+        );
+        final state = '${status['status']}';
+        if (state == 'ASSIGNED' || state == 'ENDED') {
+          var won = status['won'];
+          if (won is! bool) {
+            // Older services do not say who won: check our own deliveries.
+            final mine = _object(await session.get('/rider/me/deliveries'));
+            won = _rows(mine['data']).any((row) => row['id'] == request.id);
+          }
+          yield MatchUpdate(
+            status: won == true ? MatchStatus.assigned : MatchStatus.unavailable,
+          );
+          // Show the result first; the home data catches up behind it.
+          unawaited(refresh().catchError((Object _) {}));
+          return;
+        }
+        final expires = status['offer_expires_at'];
+        final endsAt = expires is num
             ? DateTime.fromMillisecondsSinceEpoch(expires.toInt())
-            : null,
-      );
-      await Future<void>.delayed(const Duration(seconds: 5));
+            : null;
+        yield MatchUpdate(
+          status: MatchStatus.inRunning,
+          ridersInterested: (status['bidder_count'] as num?)?.toInt(),
+          endsAt: endsAt,
+        );
+        await Future.any([
+          Future<void>.delayed(nextMatchPoll(endsAt, DateTime.now())),
+          wake.future,
+        ]);
+        if (wake.isCompleted) wake = Completer<void>();
+      }
+    } finally {
+      await pushes?.cancel();
     }
   }
 }
@@ -725,7 +824,11 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
               reviews: data.reviews,
               reviewTotal: data.reviewTotal,
               reviewAverage: data.reviewAverage,
-              deliveryOfferGateway: ServerOfferGateway(session, _refresh),
+              deliveryOfferGateway: ServerOfferGateway(
+                session,
+                _refresh,
+                notifications: _hub?.received,
+              ),
               onRefresh: _refresh,
               onDeleteAccountTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
@@ -1052,25 +1155,7 @@ class RiderHomeData {
       );
     }).toList();
     final requests = _rows(_object(responses[3])['data'])
-        .map(
-          (row) => DeliveryRequest(
-            id: _text(row['id']),
-            merchant: 'Delivery request',
-            pickup: _text(row['pickup_address']),
-            dropoff: _text(row['delivery_address']),
-            pickupDistance: 'Unavailable',
-            dropoffDistance: 'Unavailable',
-            duration: 'Unavailable',
-            distance: 'Unavailable',
-            amount: '\u2014',
-            icon: Icons.delivery_dining,
-            currency: _text(row['quoted_currency'], currency),
-            pickupLatitude: (row['pickup_latitude'] as num?)?.toDouble(),
-            pickupLongitude: (row['pickup_longitude'] as num?)?.toDouble(),
-            dropoffLatitude: (row['delivery_latitude'] as num?)?.toDouble(),
-            dropoffLongitude: (row['delivery_longitude'] as num?)?.toDouble(),
-          ),
-        )
+        .map((row) => deliveryRequestFromRow(row, currency))
         .toList();
     final log = transactionRows.map((row) {
       final debit = row['type'] == 'DEBIT';

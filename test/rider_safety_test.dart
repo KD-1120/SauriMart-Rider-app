@@ -42,7 +42,11 @@ void main() {
       launcher: (uri) async { opened.add(uri); return true; },
     )));
     await tester.pumpAndSettle();
+    // The safety line sits below the SOS card on a small screen.
+    await tester.scrollUntilVisible(find.text('+233302000000'), 200);
     expect(find.text('+233302000000'), findsOneWidget);
+    await tester.ensureVisible(find.text('Threat or robbery'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Threat or robbery'));
     await tester.pump();

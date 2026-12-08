@@ -34,6 +34,9 @@ val secretProperties = Properties().apply {
 val navigationKey: String = providers.environmentVariable("GOOGLE_NAVIGATION_ANDROID_KEY")
     .orElse(secretProperties.getProperty("GOOGLE_NAVIGATION_ANDROID_KEY") ?: "")
     .get()
+if (navigationKey.isBlank()) {
+    logger.warn("Google Maps and Navigation have no Android API key; configure GOOGLE_NAVIGATION_ANDROID_KEY before building.")
+}
 
 android {
     namespace = "com.saurimart.saurimart_rider"
@@ -80,12 +83,21 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
+            // The Navigation SDK's map loads its own assets (location dot,
+            // chevrons, compass, raw renderer files) by name, which the
+            // resource shrinker cannot see. With shrinking on, those assets
+            // were removed from the release APK and the map never became
+            // ready (blank map). Code shrinking (R8) stays on.
+            isShrinkResources = false
         }
     }
 }
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    // Same version google_navigation_flutter 0.13.0 uses; lets MainActivity's
+    // map diagnostics create a plain MapView. Keep in step with the plugin.
+    implementation("com.google.android.libraries.navigation:navigation:8.1.0")
 }
 
 kotlin {

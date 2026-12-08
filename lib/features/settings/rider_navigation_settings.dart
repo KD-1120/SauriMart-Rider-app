@@ -32,9 +32,8 @@ class DeviceNavigationPreferenceStore implements NavigationPreferenceStore {
         defaultNavigationApp;
   }
 
-  /// Production default: Google in-app navigation where the build enables it,
-  /// otherwise the maps app. SauriMart Navigation stays opt-in until piloted.
-  static const defaultNavigationApp = bool.fromEnvironment('GOOGLE_NAVIGATION_ENABLED')
+  /// Prefer in-app Google guidance unless it was explicitly disabled at build time.
+  static const defaultNavigationApp = bool.fromEnvironment('GOOGLE_NAVIGATION_ENABLED', defaultValue: true)
       ? RiderNavigationApp.google
       : RiderNavigationApp.mapsApp;
 
@@ -248,7 +247,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
       ),
       RiderNavigationApp.google => (
         'Google Navigation',
-        'Use Google Maps for navigation.',
+        'Use Google Navigation inside the app.',
         Icons.location_on,
         const Color(0xFF4285F4),
       ),

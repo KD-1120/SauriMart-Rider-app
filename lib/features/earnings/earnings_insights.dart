@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/rider_services.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_money.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../../l10n/l10n.dart';
 
 const _muted = Color(0xFF526581);
@@ -147,29 +148,9 @@ class _RiderEarningsInsightsState extends State<RiderEarningsInsights> {
   }
 
   Future<void> _editGoal() async {
-    final controller = TextEditingController(text: _goal?.toString() ?? '');
-    final result = await showDialog<int?>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.earningsInsightsWeeklyGoal),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: context.l10n.earningsInsightsDeliveriesPerWeek),
-        ),
-        actions: [
-          if (_goal != null) TextButton(onPressed: () => Navigator.pop(context, 0), child: Text(context.l10n.commonRemove)),
-          FilledButton(
-            onPressed: () {
-              final n = int.tryParse(controller.text.trim());
-              if (n != null && n > 0 && n <= 1000) Navigator.pop(context, n);
-            },
-            child: Text(context.l10n.earningsInsightsSave),
-          ),
-        ],
-      ),
-    );
+    final result = await Navigator.of(context).push<int>(MaterialPageRoute(
+      builder: (_) => _WeeklyGoalScreen(goal: _goal, delivered: _data?.deliveredThisWeek ?? 0),
+    ));
     if (result == null) return;
     final goal = result == 0 ? null : result;
     await WeeklyGoal.save(goal);
@@ -289,5 +270,77 @@ class _RiderEarningsInsightsState extends State<RiderEarningsInsights> {
         ]),
       ),
     ],
+  );
+}
+
+class _WeeklyGoalScreen extends StatefulWidget {
+  const _WeeklyGoalScreen({required this.goal, required this.delivered});
+  final int? goal;
+  final int delivered;
+
+  @override
+  State<_WeeklyGoalScreen> createState() => _WeeklyGoalScreenState();
+}
+
+class _WeeklyGoalScreenState extends State<_WeeklyGoalScreen> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.goal?.toString() ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final goal = int.tryParse(_controller.text.trim());
+    if (goal == null || goal < 1 || goal > 1000) {
+      setState(() => _error = 'Enter a number from 1 to 1000.');
+      return;
+    }
+    Navigator.pop(context, goal);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
+    body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+      RiderPageHeader(title: 'Your weekly goal', subtitle: 'Choose a delivery target that works for you.', onBack: () => Navigator.maybePop(context)),
+      const SizedBox(height: 22),
+      Container(padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: const Color(0xFFFFF4E9), borderRadius: BorderRadius.circular(20)),
+        child: Row(children: [
+          Container(width: 72, height: 72, decoration: const BoxDecoration(color: Color(0xFFFFE5CE), shape: BoxShape.circle),
+            child: const Icon(Icons.flag_rounded, size: 42, color: riderAccent)),
+          const SizedBox(width: 16),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Every delivery counts', style: TextStyle(fontFamily: 'Boing', color: riderInk, fontSize: 19)),
+            const SizedBox(height: 6),
+            Text('${widget.delivered} deliveries completed this week.', style: const TextStyle(color: _muted)),
+          ])),
+        ])),
+      const SizedBox(height: 26),
+      const Text('Deliveries per week', style: TextStyle(color: riderInk, fontSize: 17, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      const Text('Pick a suggestion or enter your own target.', style: TextStyle(color: _muted)),
+      const SizedBox(height: 14),
+      Wrap(spacing: 8, runSpacing: 8, children: [for (final n in [10, 20, 30, 40])
+        ChoiceChip(label: Text('$n'), selected: _controller.text == '$n', onSelected: (_) => setState(() { _controller.text = '$n'; _error = null; }))]),
+      const SizedBox(height: 16),
+      TextField(controller: _controller, keyboardType: TextInputType.number,
+        onChanged: (_) => setState(() => _error = null),
+        decoration: InputDecoration(labelText: 'Your target', suffixText: 'deliveries', errorText: _error, border: const OutlineInputBorder())),
+      const SizedBox(height: 16),
+      const Text('Your goal is personal and saved on this device. You can change it anytime.', style: TextStyle(color: _muted, fontSize: 13)),
+      const SizedBox(height: 24),
+      FilledButton(onPressed: _save, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: riderAccent), child: const Text('Save')),
+      if (widget.goal != null) TextButton(onPressed: () => Navigator.pop(context, 0), child: const Text('Remove goal')),
+    ])),
   );
 }

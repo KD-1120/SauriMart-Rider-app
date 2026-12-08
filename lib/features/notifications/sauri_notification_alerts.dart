@@ -12,16 +12,22 @@ abstract class SauriAlertPlayer {
   Future<void> stop();
 }
 
-/// Plays `assets/sounds/delivery_request.wav` as a ringtone.
+/// Plays `assets/sounds/delivery_request.wav` as a ringtone for at most
+/// [maxDuration] (10 seconds), or until the offer expires if that is sooner.
+/// The file is itself 10 seconds long, so a notification played by the
+/// system while the app is in the background rings for the same time.
 ///
 /// The ringtone audio usage follows the device ring volume, so silent and
 /// vibrate modes are respected on Android; the iOS ambient category respects
 /// the silent switch. Vibration uses system haptics, which follow the
 /// device's touch-feedback setting.
 class SauriRingtonePlayer implements SauriAlertPlayer {
-  SauriRingtonePlayer({this.maxDuration = const Duration(seconds: 60)});
+  SauriRingtonePlayer({this.maxDuration = ringDuration});
 
-  /// Upper bound for a single alert when the offer has no expiry.
+  /// How long a new delivery request rings and vibrates.
+  static const ringDuration = Duration(seconds: 10);
+
+  /// Upper bound for a single alert; an earlier offer expiry stops it sooner.
   final Duration maxDuration;
   AudioPlayer? _player;
   Timer? _vibration;
