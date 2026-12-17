@@ -603,6 +603,11 @@ class RiderSession {
 }
 
 class LocationAccess {
+  /// Approximate access still permits going online, but can affect arrival and
+  /// navigation. The rider can choose whether to enable precise location.
+  static Future<bool> isReducedAccuracy() async =>
+      await Geolocator.getLocationAccuracy() == LocationAccuracyStatus.reduced;
+
   static Future<bool> isAvailable() async {
     if (!Platform.isAndroid && !Platform.isIOS) return false;
     return await Geolocator.isLocationServiceEnabled() &&

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
@@ -64,12 +65,13 @@ class _DeliveryCodeScreenState extends State<DeliveryCodeScreen> {
   }
 
   Future<void> _takePhoto() async {
+    setState(() => _error = null);
     try {
       final photo = await (widget.pickImage ??
           () => ImagePicker().pickImage(source: ImageSource.camera, imageQuality: LowDataMode.photo.quality, maxWidth: LowDataMode.photo.maxWidth))();
       if (photo != null && mounted) setState(() => _photo = photo);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not open the camera.');
+      if (mounted) setState(() => _error = 'Could not open the camera. Check camera access in device settings and try again.');
     }
   }
 
@@ -207,6 +209,8 @@ class _DeliveryCodeScreenState extends State<DeliveryCodeScreen> {
               FlowNotice('Too many wrong codes. Try again in ${formatClock(_lockedUntil!.difference(DateTime.now()))}.')
             else if (_error != null)
               FlowNotice(_error!),
+            if (_error?.contains('Check camera access') ?? false)
+              TextButton(onPressed: Geolocator.openAppSettings, child: const Text('Open app settings')),
             const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: _busy ? null : _takePhoto,

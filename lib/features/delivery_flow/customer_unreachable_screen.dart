@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:image_picker/image_picker.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -131,8 +132,14 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
       _error = null;
     });
     try {
-      final photo = await (widget.pickImage ??
-          () => ImagePicker().pickImage(source: ImageSource.camera, imageQuality: LowDataMode.photo.quality, maxWidth: LowDataMode.photo.maxWidth))();
+      final XFile? photo;
+      try {
+        photo = await (widget.pickImage ??
+            () => ImagePicker().pickImage(source: ImageSource.camera, imageQuality: LowDataMode.photo.quality, maxWidth: LowDataMode.photo.maxWidth))();
+      } catch (_) {
+        if (mounted) setState(() => _error = 'Could not open the camera. Check camera access in device settings and try again.');
+        return;
+      }
       if (photo == null) return;
       final key = await widget.gateway.uploadPhoto(await photo.readAsBytes(), 'image/jpeg');
       final result = await widget.gateway.requestOverride(
@@ -258,6 +265,8 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
               style: const TextStyle(color: flowMuted, height: 1.4),
             ),
             if (_error != null) ...[const SizedBox(height: 10), FlowNotice(_error!)],
+            if (_error?.contains('Check camera access') ?? false)
+              TextButton(onPressed: Geolocator.openAppSettings, child: const Text('Open app settings')),
             if (pending) ...[
               const SizedBox(height: 10),
               const FlowNotice('Support is reviewing your request. Stay at the drop-off; this updates automatically.', error: false),

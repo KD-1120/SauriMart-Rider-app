@@ -224,6 +224,15 @@ class SauriPushService {
         AuthorizationStatus.notDetermined => SauriPushPermission.notDetermined,
       };
     }
+    if (Platform.isIOS) {
+      final options = await _local
+          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+          ?.checkPermissions();
+      if (options == null) return SauriPushPermission.notDetermined;
+      return options.isEnabled || options.isProvisionalEnabled
+          ? SauriPushPermission.granted
+          : SauriPushPermission.denied;
+    }
     final enabled = await _local
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin

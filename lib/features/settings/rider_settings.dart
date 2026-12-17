@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/low_data_mode.dart';
@@ -6,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../shared/widgets/rider_option_icon.dart';
 import 'rider_licenses.dart';
+import '../notifications/sauri_push_service.dart';
 
 class NotificationPreferences {
   const NotificationPreferences({
@@ -224,6 +226,8 @@ class _RiderSettingsState extends State<RiderSettings> {
   ];
 
   List<Widget> _notificationContent() => [
+    const _DeviceNotificationPermission(),
+    const SizedBox(height: 12),
     Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -305,6 +309,83 @@ class _RiderSettingsState extends State<RiderSettings> {
           widget.onPreferencesChanged(widget.preferences.copyWith(sms: v)),
     ),
   ];
+}
+
+class _DeviceNotificationPermission extends StatefulWidget {
+  const _DeviceNotificationPermission();
+
+  @override
+  State<_DeviceNotificationPermission> createState() => _DeviceNotificationPermissionState();
+}
+
+class _DeviceNotificationPermissionState extends State<_DeviceNotificationPermission>
+    with WidgetsBindingObserver {
+  SauriPushPermission? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final status = await SauriPushService.instance.permission();
+      if (mounted) setState(() => _status = status);
+    } catch (_) {
+      if (mounted) setState(() => _status = null);
+    }
+  }
+
+  Future<void> _enable() async {
+    try {
+      final status = await SauriPushService.instance.requestPermission();
+      if (!mounted) return;
+      setState(() => _status = status);
+      if (status != SauriPushPermission.granted && status != SauriPushPermission.unsupported) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Enable device notifications'),
+            content: const Text('Allow notifications for SauriMart Rider in your device settings to receive delivery requests and updates.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Later')),
+              TextButton(onPressed: () { Navigator.pop(context); Geolocator.openAppSettings(); }, child: const Text('Open settings')),
+            ],
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not check notification permission. Open your device settings and allow notifications.')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_status == null || _status == SauriPushPermission.unsupported) return const SizedBox.shrink();
+    final granted = _status == SauriPushPermission.granted;
+    return _SettingsRow(
+      icon: Icons.phonelink_ring_outlined,
+      title: 'Device notifications',
+      subtitle: granted ? 'Allowed on this device' : 'Allow notifications on this device',
+      trailing: granted ? 'Settings' : 'Enable',
+      onTap: granted ? Geolocator.openAppSettings : _enable,
+    );
+  }
 }
 
 class _SectionLabel extends StatelessWidget {

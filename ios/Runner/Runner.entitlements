@@ -2,10 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Push Notifications capability. Xcode signs App Store and TestFlight
-	     builds with the production APNs environment automatically. -->
+	<!-- The provisioning profile must match the build configuration. -->
 	<key>aps-environment</key>
-	<string>development</string>
+	<string>$(APS_ENVIRONMENT)</string>
 	<!-- Sign in with Apple: also enable the capability on the App ID. -->
 	<key>com.apple.developer.applesignin</key>
 	<array>

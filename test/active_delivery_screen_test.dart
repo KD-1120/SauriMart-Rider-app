@@ -466,6 +466,20 @@ void main() {
     );
   });
 
+  testWidgets('camera failure offers settings on delivery code screen', (tester) async {
+    final gateway = FakeGateway()..stop = stopAt('IN_TRANSIT');
+    await tester.pumpWidget(MaterialApp(home: DeliveryCodeScreen(
+      stop: gateway.stop,
+      gateway: gateway,
+      pickImage: () async => throw StateError('camera denied'),
+    )));
+    await tester.ensureVisible(find.text('Add handover photo (optional)'));
+    await tester.tap(find.text('Add handover photo (optional)'));
+    await tester.pump();
+    expect(find.textContaining('Check camera access'), findsOneWidget);
+    expect(find.text('Open app settings'), findsOneWidget);
+  });
+
   testWidgets(
     'customer unavailable: contact, then request support once the wait is over',
     (tester) async {

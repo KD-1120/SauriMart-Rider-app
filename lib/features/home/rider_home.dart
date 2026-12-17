@@ -367,6 +367,26 @@ class _RiderHomeState extends State<RiderHome> with WidgetsBindingObserver {
         setState(() => _online = online);
         _syncOffers();
       }
+      if (online && mounted) {
+        try {
+          final reduced = await LocationAccess.isReducedAccuracy();
+          if (reduced && mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Precise location is off'),
+                content: const Text('Approximate location can make navigation and arrival checks less accurate. Enable precise location in device settings for better results.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('Continue')),
+                  TextButton(onPressed: () { Navigator.pop(context); Geolocator.openAppSettings(); }, child: const Text('Open settings')),
+                ],
+              ),
+            );
+          }
+        } catch (_) {
+          // Accuracy status may be unavailable on some devices.
+        }
+      }
       if (online && widget.onRefresh != null) {
         try {
           await widget.onRefresh!();

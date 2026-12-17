@@ -349,6 +349,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !session.signedIn) return;
+    unawaited(SauriPushService.instance.registerDevice(session));
     // Pushes may have arrived while the app was in the background. Offers the
     // system showed meanwhile stay in the tray after they end: clear them.
     final hub = _hub;
