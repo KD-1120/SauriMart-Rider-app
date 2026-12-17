@@ -100,7 +100,7 @@ class SauriNotificationBanner extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12.5,
                         height: 1.35,
-                        color: Color(0xFF34465E),
+                        color: RiderColors.inkSoft,
                       ),
                     ),
                     if (offer != null &&
@@ -220,7 +220,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF1E7),
+      color: RiderColors.accentSoft,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Row(

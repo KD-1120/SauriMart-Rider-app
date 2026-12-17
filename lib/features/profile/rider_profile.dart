@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,6 +9,7 @@ import '../availability/rider_availability.dart';
 import '../../services/rider_country_catalog.dart';
 import '../../services/rider_app_config.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/rider_option_icon.dart';
 
 import '../referrals/rider_referrals.dart';
 import '../identity/rider_identity_verification.dart';
@@ -18,6 +21,7 @@ import '../reviews/rider_reviews.dart';
 import '../support/rider_support_tickets.dart';
 import 'rider_personal_information.dart';
 import 'country_change.dart';
+import 'profile_photo_cache.dart';
 
 import '../onboarding/rider_launch.dart';
 import '../../l10n/l10n.dart';
@@ -34,6 +38,7 @@ class RiderProfile extends StatelessWidget {
     this.name = '',
     this.email = '',
     this.phone = '',
+    this.profilePhotoUrl,
     this.country = '',
     this.mobileMoneyNumber,
     this.payoutMethod,
@@ -60,6 +65,7 @@ class RiderProfile extends StatelessWidget {
   final String name;
   final String email;
   final String phone;
+  final String? profilePhotoUrl;
   final String country;
   final String? mobileMoneyNumber;
   final PayoutMethod? payoutMethod;
@@ -82,6 +88,25 @@ class RiderProfile extends StatelessWidget {
   final RiderSession? session;
   final bool Function()? isOnline;
   final Future<void> Function(bool)? setOnline;
+
+  Widget _avatar() {
+    final fallback = Center(
+      child: Text(
+        name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
+        style: const TextStyle(
+          color: _navy,
+          fontSize: 34,
+          fontFamily: 'Boing',
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+    final uri = Uri.tryParse(profilePhotoUrl ?? '');
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return fallback;
+    }
+    return _CachedProfilePhoto(uri: uri, fallback: fallback);
+  }
 
   void _open(BuildContext context, String title) {
     if (title == 'Chat with Support' && onContactSupport != null) {
@@ -132,7 +157,11 @@ class RiderProfile extends StatelessWidget {
     if (title == 'Availability & Shifts' && session != null) {
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => RiderAvailabilityScreen(gateway: ServerAvailabilityGateway(session!), isOnline: isOnline, setOnline: setOnline),
+          builder: (_) => RiderAvailabilityScreen(
+            gateway: ServerAvailabilityGateway(session!),
+            isOnline: isOnline,
+            setOnline: setOnline,
+          ),
         ),
       );
       return;
@@ -189,9 +218,7 @@ class RiderProfile extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: Text(
-          context.l10n.profileThisFeatureWillBeAvailable,
-        ),
+        content: Text(context.l10n.profileThisFeatureWillBeAvailable),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -314,7 +341,7 @@ class RiderProfile extends StatelessWidget {
                   Text(
                     status,
                     style: TextStyle(
-                      color: verified ? const Color(0xFF13833D) : _muted,
+                      color: verified ? RiderColors.success4 : _muted,
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
@@ -375,8 +402,7 @@ class RiderProfile extends StatelessWidget {
                   if (context.mounted) {
                     showRiderNotice(
                       context,
-                      message:
-                          context.l10n.profileCouldNotOpenTheUpdate,
+                      message: context.l10n.profileCouldNotOpenTheUpdate,
                       type: RiderNoticeType.error,
                     );
                   }
@@ -389,7 +415,7 @@ class RiderProfile extends StatelessWidget {
         const SizedBox(height: 12),
       ],
       Material(
-        color: const Color(0xFFF8F3EF),
+        color: RiderColors.surfaceWarm,
         borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -417,15 +443,7 @@ class RiderProfile extends StatelessWidget {
                         border: Border.all(color: Colors.white, width: 2),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
-                        style: const TextStyle(
-                          color: _navy,
-                          fontSize: 34,
-                          fontFamily: 'Boing',
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      child: _avatar(),
                     ),
                     const Positioned(
                       right: -2,
@@ -637,12 +655,12 @@ class RiderProfile extends StatelessWidget {
           ),
           leading: const CircleAvatar(
             backgroundColor: Color(0xFFFFDCDD),
-            child: Icon(Icons.logout_rounded, color: Color(0xFFD82118)),
+            child: Icon(Icons.logout_rounded, color: RiderColors.danger4),
           ),
           title: Text(
             context.l10n.profileLogOut,
             style: TextStyle(
-              color: Color(0xFFD82118),
+              color: RiderColors.danger4,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -677,7 +695,7 @@ class RiderProfile extends StatelessWidget {
   Widget _verificationCard(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: const Color(0xFFEEF2F6),
+      color: RiderColors.tintSlate,
       borderRadius: BorderRadius.circular(18),
     ),
     child: LayoutBuilder(
@@ -746,7 +764,10 @@ class RiderProfile extends StatelessWidget {
             foregroundColor: const Color(0xFF0064BA),
             padding: const EdgeInsets.symmetric(horizontal: 10),
           ),
-          child: Text(context.l10n.profileViewDetails, style: TextStyle(fontSize: 12)),
+          child: Text(
+            context.l10n.profileViewDetails,
+            style: TextStyle(fontSize: 12),
+          ),
         );
         final narrow =
             constraints.maxWidth < 300 ||
@@ -779,15 +800,7 @@ class RiderProfile extends StatelessWidget {
     children: [
       ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-        leading: CircleAvatar(
-          backgroundColor: blue
-              ? const Color(0xFFE2EFFB)
-              : const Color(0xFFF8F3EF),
-          child: Icon(
-            icon,
-            color: blue ? const Color(0xFF07457E) : const Color(0xFFDA6A08),
-          ),
-        ),
+        leading: RiderOptionIcon(icon, blue: blue),
         title: Text(
           title,
           style: const TextStyle(color: _navy, fontWeight: FontWeight.w500),
@@ -805,6 +818,41 @@ class RiderProfile extends StatelessWidget {
           child: Divider(height: 1, color: Color(0xFFE7EBF1)),
         ),
     ],
+  );
+}
+
+class _CachedProfilePhoto extends StatefulWidget {
+  const _CachedProfilePhoto({required this.uri, required this.fallback});
+  final Uri uri;
+  final Widget fallback;
+
+  @override
+  State<_CachedProfilePhoto> createState() => _CachedProfilePhotoState();
+}
+
+class _CachedProfilePhotoState extends State<_CachedProfilePhoto> {
+  static final _cache = ProfilePhotoCache();
+  late Future<Uint8List> _photo;
+
+  @override
+  void initState() {
+    super.initState();
+    _photo = _cache.load(widget.uri);
+  }
+
+  @override
+  void didUpdateWidget(covariant _CachedProfilePhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uri != widget.uri) _photo = _cache.load(widget.uri);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
+    future: _photo,
+    builder: (context, snapshot) => snapshot.hasData
+        ? ClipOval(child: Image.memory(snapshot.data!, width: 72, height: 72,
+            fit: BoxFit.cover, errorBuilder: (_, _, _) => widget.fallback))
+        : widget.fallback,
   );
 }
 

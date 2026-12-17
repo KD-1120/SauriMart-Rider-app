@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
@@ -76,6 +78,7 @@ class RiderHome extends StatefulWidget {
     this.profileName = '',
     this.profileEmail = '',
     this.profilePhone = '',
+    this.profilePhotoUrl,
     this.onRefresh,
     this.onReferralsTap,
     this.onTicketsTap,
@@ -119,6 +122,7 @@ class RiderHome extends StatefulWidget {
   final ValueChanged<NotificationPreferences>? onNotificationPreferencesChanged;
   final DeliveryOfferGateway? deliveryOfferGateway;
   final String profileName, profileEmail, profilePhone;
+  final String? profilePhotoUrl;
   final Future<void> Function()? onRefresh;
   final VoidCallback? onReferralsTap;
   final VoidCallback? onTicketsTap;
@@ -152,7 +156,49 @@ class RiderHome extends StatefulWidget {
   State<RiderHome> createState() => _RiderHomeState();
 }
 
-class _RiderHomeState extends State<RiderHome> {
+class _RiderHomeState extends State<RiderHome> with WidgetsBindingObserver {
+  bool _checkingLocationOnResume = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_checkLocationOnResume());
+    }
+  }
+
+  Future<void> _checkLocationOnResume() async {
+    if (_checkingLocationOnResume || !RiderLocationWorker.instance.active) {
+      return;
+    }
+    _checkingLocationOnResume = true;
+    try {
+      if (await LocationAccess.isAvailable() ||
+          !RiderLocationWorker.instance.active) {
+        return;
+      }
+      var offlineUpdateFailed = false;
+      try {
+        await RiderLocationWorker.instance.stop();
+      } catch (_) {
+        offlineUpdateFailed = true;
+      }
+      if (!mounted) return;
+      setState(() => _online = false);
+      _syncOffers();
+      showRiderNotice(
+        context,
+        type: RiderNoticeType.warning,
+        title: 'Location access unavailable',
+        message: offlineUpdateFailed
+            ? 'Location tracking stopped, but we could not update your availability. Check your connection.'
+            : 'You are offline. Enable location and allow it all the time before going online again.',
+      );
+    } catch (_) {
+      // The platform could not report permission status; keep the current state.
+    } finally {
+      _checkingLocationOnResume = false;
+    }
+  }
   RiderPolicyStatus? _policyStatus;
   PolicyGateway? get _policyGateway =>
       widget.policyGateway ??
@@ -198,9 +244,7 @@ class _RiderHomeState extends State<RiderHome> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.l10n.homePolicyAcceptanceRequired),
-        content: Text(
-          context.l10n.homeReviewAndAcceptTheRequired,
-        ),
+        content: Text(context.l10n.homeReviewAndAcceptTheRequired),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -284,9 +328,7 @@ class _RiderHomeState extends State<RiderHome> {
           context: context,
           builder: (context) => AlertDialog(
             title: Text(context.l10n.homeLocationWhileOnline),
-            content: Text(
-              context.l10n.homeSaurimartUsesYourLocationWhile,
-            ),
+            content: Text(context.l10n.homeSaurimartUsesYourLocationWhile),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -379,6 +421,7 @@ class _RiderHomeState extends State<RiderHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // A new app process starts offline; reconcile any previous server status.
     if (RiderSession.instance.signedIn &&
         !RiderLocationWorker.instance.active) {
@@ -419,6 +462,7 @@ class _RiderHomeState extends State<RiderHome> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.notificationHub?.removeListener(_syncPreferences);
     widget.notificationHub?.detachRouter(_routeNotification);
     _availableOffers.dispose();
@@ -645,7 +689,7 @@ class _RiderHomeState extends State<RiderHome> {
       'MORE_INFO_REQUESTED',
     }.contains(widget.verificationStatus.toUpperCase());
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: RiderColors.surface,
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
@@ -658,7 +702,7 @@ class _RiderHomeState extends State<RiderHome> {
                   (states) => TextStyle(
                     color: states.contains(WidgetState.selected)
                         ? riderAccentText
-                        : const Color(0xFF526581),
+                        : RiderColors.inkMuted,
                     fontWeight: FontWeight.w500,
                     fontSize: 12,
                   ),
@@ -806,7 +850,9 @@ class _RiderHomeState extends State<RiderHome> {
                                 if (!widget.settingsAvailable) {
                                   showRiderNotice(
                                     context,
-                                    message: context.l10n.homeAccountSettingsAreNotConnected,
+                                    message: context
+                                        .l10n
+                                        .homeAccountSettingsAreNotConnected,
                                   );
                                   return;
                                 }
@@ -855,7 +901,9 @@ class _RiderHomeState extends State<RiderHome> {
                           if (widget.onNotificationPreferencesChanged == null) {
                             showRiderNotice(
                               context,
-                              message: context.l10n.homeNotificationPreferencesAreNotConnected,
+                              message: context
+                                  .l10n
+                                  .homeNotificationPreferencesAreNotConnected,
                             );
                             return;
                           }
@@ -892,7 +940,7 @@ class _RiderHomeState extends State<RiderHome> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF1E7),
+                          color: RiderColors.accentSoft,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -1057,7 +1105,9 @@ class _RiderHomeState extends State<RiderHome> {
                                 entry.value.status == MatchStatus.inRunning)
                               ListTile(
                                 title: Text(entry.key.merchant),
-                                subtitle: Text(context.l10n.homeMatchingInProgress),
+                                subtitle: Text(
+                                  context.l10n.homeMatchingInProgress,
+                                ),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () => _openOffer(entry.key),
                               ),
@@ -1066,6 +1116,7 @@ class _RiderHomeState extends State<RiderHome> {
                     if (!_settings && _tab == 1)
                       RiderEarnings(
                         data: widget.earnings,
+                        session: widget.session,
                         logEntries: widget.logEntries,
                         onSetupPayout: widget.onSetupPayout ?? _openPayout,
                         hasPayoutMethod:
@@ -1099,6 +1150,7 @@ class _RiderHomeState extends State<RiderHome> {
                         name: widget.profileName,
                         email: widget.profileEmail,
                         phone: widget.profilePhone,
+                        profilePhotoUrl: widget.profilePhotoUrl,
                         country: widget.profileCountry,
                         onTicketsTap:
                             widget.onTicketsTap ??

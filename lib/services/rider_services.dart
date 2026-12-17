@@ -8,6 +8,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'server_clock.dart';
+
 class RiderApiException implements Exception {
   RiderApiException(
     this.message, {
@@ -467,9 +469,15 @@ class RiderSession {
       // stays open; a client made here is closed after the request.
       final client = _client ?? http.Client();
       try {
+        final sentAt = DateTime.now();
         final response = await client
             .send(request)
             .timeout(const Duration(seconds: 15));
+        ServerClock.observe(
+          response.headers['date'],
+          sentAt: sentAt,
+          receivedAt: DateTime.now(),
+        );
         return await http.Response.fromStream(response)
             .timeout(const Duration(seconds: 15));
       } finally {
@@ -595,6 +603,12 @@ class RiderSession {
 }
 
 class LocationAccess {
+  static Future<bool> isAvailable() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return false;
+    return await Geolocator.isLocationServiceEnabled() &&
+        await Geolocator.checkPermission() == LocationPermission.always;
+  }
+
   static Future<void> request() async {
     if (!Platform.isAndroid && !Platform.isIOS) {
       throw RiderApiException(
@@ -722,7 +736,7 @@ class RiderLocationWorker {
           } catch (error) {
             onError(error);
             if (!RiderSession.instance.signedIn) {
-              await stop();
+              unawaited(stop().catchError((Object _) {}));
             }
           } finally {
             _sending = false;

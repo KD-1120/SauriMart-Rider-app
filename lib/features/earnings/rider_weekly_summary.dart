@@ -7,7 +7,7 @@ import '../../shared/rider_money.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../l10n/l10n.dart';
 
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 /// Monday 00:00 UTC of the week containing [date]; delivery-service weeks run
 /// Monday to Sunday in UTC.
@@ -279,7 +279,7 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF102E50),
+            color: RiderColors.navy,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
@@ -303,7 +303,7 @@ class _RiderWeeklySummaryState extends State<RiderWeeklySummary> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: (up ? const Color(0xFF2BB673) : const Color(0xFFE5483B))
+                    color: (up ? const Color(0xFF2BB673) : RiderColors.danger3)
                         .withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(20),
                   ),

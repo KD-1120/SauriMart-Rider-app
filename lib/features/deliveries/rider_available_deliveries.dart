@@ -317,7 +317,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                                             context.l10n.availableDeliveriesShowingOffersWithLocations,
                                             style: TextStyle(
                                               fontSize: 12,
-                                              color: Color(0xFF526581),
+                                              color: RiderColors.inkMuted,
                                             ),
                                           ),
                                         ),
@@ -345,7 +345,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                                         : 'No available deliveries right now.',
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
-                                      color: Color(0xFF526581),
+                                      color: RiderColors.inkMuted,
                                     ),
                                   ),
                                 ),
@@ -383,7 +383,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
           children: [
             const Icon(Icons.data_saver_on_outlined, size: 44, color: Color(0xFF8196A9)),
             const SizedBox(height: 8),
-            Text(context.l10n.availableDeliveriesLowDataModeIsOn, style: TextStyle(color: Color(0xFF526581))),
+            Text(context.l10n.availableDeliveriesLowDataModeIsOn, style: TextStyle(color: RiderColors.inkMuted)),
             TextButton(onPressed: () => setState(() => _showMap = true), child: Text(context.l10n.availableDeliveriesShowMap)),
           ],
         ),
@@ -406,7 +406,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                   ? 'No locations to show yet.'
                   : 'Map locations aren’t available for these offers.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF526581)),
+              style: const TextStyle(color: RiderColors.inkMuted),
             ),
           ],
         ),
@@ -440,7 +440,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1E8),
+                  color: RiderColors.accentSoft2,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(item.icon, color: riderAccent),
@@ -475,7 +475,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                       '${item.pickup} → ${item.dropoff}',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF46566D),
+                        color: RiderColors.inkSecondary,
                       ),
                     ),
                     if (hasDuration || hasDistance) ...[
@@ -487,7 +487,7 @@ class _RiderAvailableDeliveriesState extends State<RiderAvailableDeliveries> {
                         ].join('   |   '),
                         style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF526581),
+                          color: RiderColors.inkMuted,
                         ),
                       ),
                     ],

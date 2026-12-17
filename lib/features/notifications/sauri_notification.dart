@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/server_clock.dart';
 import '../../shared/app_theme.dart';
 
 /// How urgently a notification interrupts the rider.
@@ -85,15 +86,15 @@ class SauriNotificationStyle {
   final String actionLabel;
 }
 
-const _green = Color(0xFF11783D);
-const _greenTint = Color(0xFFE8F6EC);
-const _red = Color(0xFFAF322B);
+const _green = RiderColors.success;
+const _greenTint = RiderColors.successSoft;
+const _red = RiderColors.danger;
 const _redTint = Color(0xFFFDECEA);
-const _blue = Color(0xFF145B83);
+const _blue = RiderColors.blue;
 const _blueTint = Color(0xFFE8F2F9);
-const _orangeTint = Color(0xFFFFF1E7);
-const _slate = Color(0xFF526581);
-const _slateTint = Color(0xFFEEF2F6);
+const _orangeTint = RiderColors.accentSoft;
+const _slate = RiderColors.inkMuted;
+const _slateTint = RiderColors.tintSlate;
 
 const sauriNotificationStyles = <SauriNotificationKind, SauriNotificationStyle>{
   SauriNotificationKind.deliveryRequest: SauriNotificationStyle(
@@ -408,7 +409,10 @@ class SauriNotification {
     final id = json['id'];
     if (id is! String || id.isEmpty) return null;
     final data = _stringMap(json['data']);
-    final created = DateTime.tryParse('${json['created_at']}')?.toLocal();
+    final serverCreated = DateTime.tryParse('${json['created_at']}');
+    final created = serverCreated == null
+        ? null
+        : ServerClock.toDevice(serverCreated);
     return SauriNotification(
       id: id,
       type: _text(json['type']) ?? data['type'] ?? 'info',
@@ -437,7 +441,10 @@ class SauriNotification {
         values['event_id'] ??
         messageId ??
         '${values['type']}:${values['delivery_id'] ?? values['message_id'] ?? DateTime.now().microsecondsSinceEpoch}';
-    final created = sentAt?.toLocal() ?? DateTime.now();
+    // FCM's send time is on Google's clock: move it onto the device clock so
+    // the countdown ring's start and end agree.
+    final sent = sentAt == null ? null : ServerClock.toDevice(sentAt);
+    final created = sent ?? DateTime.now();
     return SauriNotification(
       id: id,
       type: values['type'] ?? 'info',
@@ -445,7 +452,7 @@ class SauriNotification {
       body: body ?? values['body'] ?? '',
       createdAt: created,
       data: values,
-      expiresAt: _expiry(values, sentAt?.toLocal()),
+      expiresAt: _expiry(values, sent),
     );
   }
 
@@ -493,7 +500,8 @@ class SauriNotification {
     'type': type,
     'title': title,
     'body': body,
-    'sent_at': createdAt.toUtc().toIso8601String(),
+    // Back on the server clock: [fromPush] moves it onto the device clock.
+    'sent_at': createdAt.add(ServerClock.offset).toUtc().toIso8601String(),
   };
 
   @override
@@ -519,11 +527,17 @@ Map<String, String> _stringMap(Object? value) {
 /// Prefers the absolute `expires_at` the server sends with offers. Older
 /// servers only send `timeout_secs`, which is applied to the server-side send
 /// or creation time rather than the time the device received it.
+///
+/// Server times are moved onto the device clock ([ServerClock]), so the
+/// countdowns stay right on a phone whose clock is fast or slow. [reference]
+/// is already on the device clock.
 DateTime? _expiry(Map<String, String> data, DateTime? reference) {
   final absolute = DateTime.tryParse(data['expires_at'] ?? '');
-  if (absolute != null) return absolute.toLocal();
+  if (absolute != null) return ServerClock.toDevice(absolute);
   final millis = int.tryParse(data['offer_expires_at'] ?? '');
-  if (millis != null) return DateTime.fromMillisecondsSinceEpoch(millis);
+  if (millis != null) {
+    return ServerClock.toDevice(DateTime.fromMillisecondsSinceEpoch(millis));
+  }
   final seconds = int.tryParse(data['timeout_secs'] ?? '');
   if (seconds != null && seconds > 0 && reference != null) {
     return reference.add(Duration(seconds: seconds));

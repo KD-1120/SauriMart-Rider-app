@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_money.dart';
 import '../../shared/rider_feedback.dart';
+import '../../shared/widgets/rider_page_header.dart';
 import '../policies/rider_policy_gateway.dart';
 import '../home/rider_dashboard.dart';
 import '../../l10n/l10n.dart';
@@ -196,43 +197,80 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
     final status = _match?.status;
     final expired =
         status == MatchStatus.expired || (_match == null && _expired);
-    return Scaffold(
-      appBar: AppBar(
+    // The request and the decline form carry the shared page header; the
+    // result states (matching, assigned, ended) only need the back control.
+    final (String, String)? heading = expired
+        ? null
+        : _decline
+        ? ('Decline delivery', context.l10n.deliveryOfferWouldYouLikeToTell)
+        : status == null
+        ? (
+            'New delivery request',
+            context.l10n.deliveryOfferReviewTheDeliveryAndAccept,
+          )
+        : null;
+    // While declining, Back returns to the request instead of leaving it.
+    void back() {
+      if (_decline && !_busy) {
+        setState(() {
+          _decline = false;
+          _error = null;
+        });
+        return;
+      }
+      Navigator.maybePop(context);
+    }
+
+    return PopScope(
+      canPop: !_decline,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) back();
+      },
+      child: Scaffold(
         backgroundColor: riderSurface,
-        title: Text(
-          _decline
-              ? 'Decline delivery'
-              : _match == null && !expired
-              ? 'New delivery request'
-              : '',
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (expired)
-                ..._ended()
-              else if (_decline)
-                ..._declineForm()
-              else if (status == null)
-                ..._offer()
-              else if (status == MatchStatus.processing)
-                ..._processing()
-              else if (status == MatchStatus.inRunning)
-                ..._running()
-              else if (status == MatchStatus.assigned)
-                ..._assigned()
-              else
-                ..._unavailable(),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: RiderInlineNotice(message: _error!),
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (heading != null)
+                      RiderPageHeader(
+                        title: heading.$1,
+                        subtitle: heading.$2,
+                        horizontalInset: 18,
+                        onBack: back,
+                      )
+                    else
+                      RiderHeaderControls(onBack: back, horizontalInset: 18),
+                    const SizedBox(height: 22),
+                    if (expired)
+                      ..._ended()
+                    else if (_decline)
+                      ..._declineForm()
+                    else if (status == null)
+                      ..._offer()
+                    else if (status == MatchStatus.processing)
+                      ..._processing()
+                    else if (status == MatchStatus.inRunning)
+                      ..._running()
+                    else if (status == MatchStatus.assigned)
+                      ..._assigned()
+                    else
+                      ..._unavailable(),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: RiderInlineNotice(message: _error!),
+                      ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -240,11 +278,6 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
   }
 
   List<Widget> _offer() => [
-    Text(
-      context.l10n.deliveryOfferReviewTheDeliveryAndAccept,
-      textAlign: TextAlign.center,
-    ),
-    const SizedBox(height: 20),
     if (widget.request.expiresAt != null) ...[
       Container(
         padding: const EdgeInsets.all(14),
@@ -255,18 +288,18 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.schedule, color: Color(0xFFC52A21)),
+            const Icon(Icons.schedule, color: RiderColors.danger5),
             const SizedBox(width: 8),
             Text(
               context.l10n.deliveryOfferOfferExpiresIn,
-              style: TextStyle(color: Color(0xFFC52A21)),
+              style: TextStyle(color: RiderColors.danger5),
             ),
             const SizedBox(width: 12),
             Text(
               _remaining(widget.request.expiresAt!),
               style: const TextStyle(
                 fontFamily: 'Boing',
-                color: Color(0xFFC52A21),
+                color: RiderColors.danger5,
                 fontSize: 20,
               ),
             ),
@@ -313,8 +346,6 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
   ];
 
   List<Widget> _declineForm() => [
-    Text(context.l10n.deliveryOfferWouldYouLikeToTell),
-    const SizedBox(height: 18),
     RadioGroup<String>(
       groupValue: _reason,
       onChanged: (value) => setState(() => _reason = value),
@@ -348,7 +379,9 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
       minLines: 3,
       maxLines: 5,
       enabled: !_busy,
-      decoration: InputDecoration(hintText: context.l10n.deliveryOfferAddANoteOptional),
+      decoration: InputDecoration(
+        hintText: context.l10n.deliveryOfferAddANoteOptional,
+      ),
     ),
     const SizedBox(height: 16),
     Row(
@@ -403,7 +436,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
 
   Widget _hero(Widget icon, String title, String subtitle) => Column(
     children: [
-      const SizedBox(height: 40),
+      const SizedBox(height: 12),
       SizedBox(height: 140, child: Center(child: icon)),
       const SizedBox(height: 20),
       Text(
@@ -419,7 +452,7 @@ class _RiderDeliveryOfferState extends State<RiderDeliveryOffer> {
       Text(
         subtitle,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Color(0xFF46566D)),
+        style: const TextStyle(color: RiderColors.inkSecondary),
       ),
     ],
   );
@@ -583,7 +616,7 @@ class _RequestDetails extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF0E4),
+                color: RiderColors.accentSoft3,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(request.icon, color: riderAccent),
@@ -605,12 +638,18 @@ class _RequestDetails extends StatelessWidget {
                   Text(
                     request.pickupDistance.isEmpty
                         ? 'Pickup: ${request.pickup}'
-                        : context.l10n.deliveryOfferPickup(request.pickup, request.pickupDistance),
+                        : context.l10n.deliveryOfferPickup(
+                            request.pickup,
+                            request.pickupDistance,
+                          ),
                   ),
                   Text(
                     request.dropoffDistance.isEmpty
                         ? 'Drop-off: ${request.dropoff}'
-                        : context.l10n.deliveryOfferDropOff(request.dropoff, request.dropoffDistance),
+                        : context.l10n.deliveryOfferDropOff(
+                            request.dropoff,
+                            request.dropoffDistance,
+                          ),
                   ),
                 ],
               ),

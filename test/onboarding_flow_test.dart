@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saurimart_rider/features/auth/rider_registration.dart';
 import 'package:saurimart_rider/features/onboarding/rider_onboarding.dart';
 import 'package:saurimart_rider/features/home/rider_home.dart';
+import 'package:saurimart_rider/features/payout/payout_models.dart';
 import 'package:saurimart_rider/features/payout/rider_payout_method.dart';
 import 'package:saurimart_rider/shared/rider_money.dart';
 import 'package:saurimart_rider/shared/widgets/rider_dropdown.dart';
 import 'package:saurimart_rider/shared/widgets/rider_country_flag.dart';
 import 'package:saurimart_rider/services/rider_services.dart';
+
+import 'payout_method_test.dart' show FakePayoutGateway;
 
 void main() {
   test('onboarding progress can be restored and cleared', () async {
@@ -100,13 +103,25 @@ void main() {
     expect(finished, isTrue);
   });
 
-  testWidgets('Nigeria payout form offers bank only', (tester) async {
+  testWidgets('the payout form offers only what the country is configured with', (tester) async {
+    // Nigeria's service configuration: bank accounts only.
+    final nigeria = FakePayoutGateway(config: [
+      PayoutMethodConfig.fromJson({
+        'id': 'bank', 'label': 'Bank account', 'icon': 'bank', 'rail': 'bank_account',
+        'institution': {'source': 'payout_api', 'label': 'Bank name', 'hint': 'Select a bank'},
+        'fields': [
+          {'key': 'account_number', 'label': 'Account number', 'keyboard': 'number', 'required': true, 'min_length': 10, 'max_length': 10},
+          {'key': 'account_name', 'label': 'Account holder name', 'keyboard': 'name', 'required': true},
+        ],
+      })!,
+    ]);
     await tester.pumpWidget(
-      const MaterialApp(home: RiderPayoutMethod(country: 'NG')),
+      MaterialApp(home: RiderPayoutMethod(country: 'NG', gateway: nigeria)),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Set Up Payout Method'));
     await tester.pumpAndSettle();
-    expect(find.text('Bank details'), findsOneWidget);
+    expect(find.text('Bank account details'), findsOneWidget);
     expect(find.text('Mobile Money provider'), findsNothing);
     expect(find.text('Mobile Money'), findsNothing);
   });

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/widgets/rider_option_icon.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import 'rider_two_factor.dart';
 import '../../l10n/l10n.dart';
@@ -11,7 +12,12 @@ class RiderSecurity extends StatefulWidget {
     required this.changePassword,
     required this.onPasswordChanged,
     this.twoFactor,
-  });
+  }) : _editing = false;
+  const RiderSecurity._changePassword({
+    required this.changePassword,
+    required this.onPasswordChanged,
+  }) : twoFactor = null,
+       _editing = true;
   final Future<void> Function(String current, String replacement)
   changePassword;
   final Future<void> Function() onPasswordChanged;
@@ -19,6 +25,7 @@ class RiderSecurity extends StatefulWidget {
   /// Two-step verification management; without it the option only explains
   /// how sign-in verification works.
   final TwoFactorGateway? twoFactor;
+  final bool _editing;
   @override
   State<RiderSecurity> createState() => _RiderSecurityState();
 }
@@ -27,7 +34,7 @@ class _RiderSecurityState extends State<RiderSecurity> {
   final _current = TextEditingController(),
       _replacement = TextEditingController(),
       _confirm = TextEditingController();
-  bool _editing = false, _busy = false;
+  bool _busy = false;
   final Set<TextEditingController> _visibleFields = {};
   String? _error;
   @override
@@ -93,33 +100,34 @@ class _RiderSecurityState extends State<RiderSecurity> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
               RiderPageHeader(
-                title: _editing ? 'Change Password' : 'Security & Account',
-                subtitle: _editing
+                title: widget._editing ? 'Change Password' : 'Security & Account',
+                subtitle: widget._editing
                     ? 'Choose a new, strong password for your account.'
                     : 'Manage your password and keep your account secure.',
                 onBack: () {
-                  if (_editing && !_busy) {
-                    setState(() {
-                      _editing = false;
-                      _error = null;
-                    });
-                  } else if (!_busy) {
+                  if (!_busy) {
                     Navigator.pop(context);
                   }
                 },
               ),
               const SizedBox(height: 22),
-              if (!_editing) ...[
+              if (!widget._editing) ...[
                 const _SecurityBanner(),
                 const SizedBox(height: 18),
               ],
-              if (!_editing) ...[
+              if (!widget._editing) ...[
                 _SecurityOption(
                   icon: Icons.lock_outline,
                   title: context.l10n.securityChangePassword,
                   subtitle: context.l10n.securityUpdateYourAccountPassword,
-                  iconColor: const Color(0xFFFFECE0),
-                  onTap: () => setState(() => _editing = true),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RiderSecurity._changePassword(
+                        changePassword: widget.changePassword,
+                        onPasswordChanged: widget.onPasswordChanged,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _SecurityOption(
@@ -128,10 +136,10 @@ class _RiderSecurityState extends State<RiderSecurity> {
                   subtitle: widget.twoFactor != null
                       ? 'Use an authenticator app when you sign in.'
                       : 'A verification code is used for password sign-in.',
-                  iconColor: const Color(0xFFE6F0FC),
+                  blue: true,
                   onTap: widget.twoFactor != null
                       ? () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
+                          MaterialPageRoute<void>(
                             builder: (_) => RiderTwoFactorScreen(gateway: widget.twoFactor!),
                           ),
                         )
@@ -203,7 +211,7 @@ class _RiderSecurityState extends State<RiderSecurity> {
                             Text(
                               context.l10n.securityChangingYourPasswordSignsYou,
                               style: TextStyle(
-                                color: Color(0xFF46566D),
+                                color: RiderColors.inkSecondary,
                                 fontSize: 12,
                               ),
                             ),
@@ -217,7 +225,7 @@ class _RiderSecurityState extends State<RiderSecurity> {
                   const SizedBox(height: 12),
                   Text(
                     _error!,
-                    style: const TextStyle(color: Color(0xFFB42318)),
+                    style: const TextStyle(color: RiderColors.danger6),
                   ),
                 ],
                 const SizedBox(height: 28),
@@ -348,7 +356,7 @@ class _BannerRibbon extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xFF092448),
+      Paint()..color = RiderColors.navyDeep,
     );
     final path = Path()
       ..moveTo(size.width * .58, size.height)
@@ -374,12 +382,12 @@ class _SecurityOption extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.iconColor,
+    this.blue = false,
     required this.onTap,
   });
   final IconData icon;
   final String title, subtitle;
-  final Color iconColor;
+  final bool blue;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
@@ -395,15 +403,7 @@ class _SecurityOption extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: iconColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: riderInk, size: 27),
-            ),
+            RiderOptionIcon(icon, blue: blue),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -421,7 +421,7 @@ class _SecurityOption extends StatelessWidget {
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      color: Color(0xFF46566D),
+                      color: RiderColors.inkSecondary,
                       fontSize: 12,
                     ),
                   ),

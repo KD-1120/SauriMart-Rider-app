@@ -184,7 +184,7 @@ class _RiderDropdownState<T> extends State<RiderDropdown<T>> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: selected == null
-                                ? const Color(0xFF526581)
+                                ? RiderColors.inkMuted
                                 : riderInk,
                           ),
                         ),

@@ -255,6 +255,8 @@ Future<GuidanceResult?> openDeliveryNavigation(
           },
           onClose: () => Navigator.of(screen).pop(GuidanceResult.closed),
           onSessionChanged: stepNotice,
+          // Riders asked for the light map at all hours.
+          night: false,
           nightStyle: navigationNightStyleUrl.isEmpty ? null : navigationNightStyleUrl,
           provider: batchId != null
               ? BatchRoutingProvider(post, batchId: batchId)

@@ -15,6 +15,7 @@ import '../home/server_rider_home.dart';
 import '../onboarding/rider_onboarding.dart';
 import 'rider_auth_code.dart';
 import '../../l10n/l10n.dart';
+import '../../shared/design/design.dart';
 
 /// A verified provider assertion to send to `POST /rider/auth/social`.
 class SocialCredential {
@@ -54,13 +55,20 @@ const googleIosClientId = String.fromEnvironment(
   defaultValue: '734155447543-d66hdmim47ad9dogbfsmqmvg2cvdmmai.apps.googleusercontent.com',
 );
 
+// Android requires an Apple Services ID and an Apple-registered HTTPS callback.
+const appleServicesId = String.fromEnvironment('APPLE_SERVICES_ID');
+const appleRedirectUrl = String.fromEnvironment('APPLE_REDIRECT_URL');
+
 class NativeSocialIdentity implements SocialIdentity {
   const NativeSocialIdentity();
 
   static Future<void>? _googleReady;
 
   @override
-  bool get appleSupported => !kIsWeb && Platform.isIOS;
+  bool get appleSupported => !kIsWeb && (Platform.isIOS ||
+      (Platform.isAndroid && appleServicesId.isNotEmpty &&
+          Uri.tryParse(appleRedirectUrl)?.scheme == 'https' &&
+          Uri.tryParse(appleRedirectUrl)?.host.isNotEmpty == true));
 
   @override
   Future<SocialCredential?> google() async {
@@ -88,6 +96,9 @@ class NativeSocialIdentity implements SocialIdentity {
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: const [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
         nonce: sha256.convert(utf8.encode(raw)).toString(),
+        webAuthenticationOptions: !kIsWeb && Platform.isAndroid
+            ? WebAuthenticationOptions(clientId: appleServicesId, redirectUri: Uri.parse(appleRedirectUrl))
+            : null,
       );
       final token = credential.identityToken;
       if (token == null || token.isEmpty) throw StateError('Apple returned no identity token');
@@ -159,7 +170,7 @@ class RiderSocialButtons extends StatelessWidget {
           Expanded(child: Divider()),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Text('or', style: TextStyle(color: Color(0xFF526077))),
+            child: Text('or', style: TextStyle(color: RiderColors.inkSlate)),
           ),
           Expanded(child: Divider()),
         ],
@@ -167,8 +178,13 @@ class RiderSocialButtons extends StatelessWidget {
       const SizedBox(height: 14),
       OutlinedButton.icon(
         onPressed: () => runSocialSignIn(context, apple: false, identity: identity),
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-        icon: Text(context.l10n.socialSignInG, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF4285F4))),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF1F1F1F),
+          side: const BorderSide(color: Color(0xFF747775)),
+        ),
+        icon: Image.asset('assets/brand/google-sign-in.png', width: 20, height: 20, fit: BoxFit.contain, excludeFromSemantics: true),
         label: Text(context.l10n.socialSignInContinueWithGoogle),
       ),
       if (identity.appleSupported) ...[
@@ -329,7 +345,7 @@ class _RiderSocialEmailState extends State<RiderSocialEmail> {
                 : _codeSent
                 ? 'Enter the 6-digit code we sent to ${_email.text.trim()}.'
                 : 'We’ll email you a code to connect ${widget.providerName} to your SauriMart Rider account.',
-            style: const TextStyle(color: Color(0xFF46566D)),
+            style: const TextStyle(color: RiderColors.inkSecondary),
           ),
           const SizedBox(height: 24),
           TextField(

@@ -117,6 +117,10 @@ class _GuidanceViewState extends State<SauriMartNavigationView> {
   /// Accuracy of the last fix refused as too poor, for the marker halo.
   double? weakAccuracy;
 
+  /// Last progress on [lastProgressRoute], for the trip bar while off route.
+  NavigationProgress? lastProgress;
+  NavigationRoute? lastProgressRoute;
+
   /// Rider's zoom adjustment, kept while the camera follows.
   double zoomOffset = 0;
 
@@ -407,7 +411,19 @@ class _GuidanceViewState extends State<SauriMartNavigationView> {
           subtitle: 'Keep going, retrying…',
           filled: true,
         ),
-      NavigationState.guiding => (icon: Icons.my_location, title: 'Return to the route', subtitle: 'Checking your position', filled: true),
+      // Off the route (or not on it yet): say how far it is, so the rider
+      // knows which way to go instead of waiting on the app.
+      NavigationState.guiding when s.deviation == NavigationDeviation.offRoute => (
+          icon: Icons.my_location,
+          title: 'Head to the route',
+          subtitle: switch (s.distanceToRouteMeters) {
+            final d? when d.isFinite => '${formatGuidanceDistance(d)} away · rerouting if you keep going',
+            _ => 'Rerouting if you keep going',
+          },
+          filled: true,
+        ),
+      // Guidance has just started (or a new route arrived): the next fix places the rider.
+      NavigationState.guiding => (icon: Icons.navigation, title: 'Starting guidance', subtitle: label, filled: true),
       _ => (icon: Icons.route, title: 'Calculating route…', subtitle: label, filled: false),
     };
   }
@@ -447,9 +463,20 @@ class _GuidanceViewState extends State<SauriMartNavigationView> {
     final s = navigator.snapshot, p = s.progress;
     final card = _card(s);
     final guiding = s.state == NavigationState.guiding;
-    final showMetrics = !weak && !paused && (s.state == NavigationState.ready || p != null || s.state == NavigationState.rerouting);
-    final duration = showMetrics ? (p?.remainingDuration ?? s.route?.duration) : null;
-    final distance = showMetrics ? (p?.remainingMeters ?? s.route?.distanceMeters) : null;
+    if (p != null) {
+      lastProgress = p;
+      lastProgressRoute = s.route;
+    }
+    // Off the route there is no fresh progress; keep the last countdown on
+    // this route (or the route's totals) rather than blank dashes.
+    final known = p ?? (identical(lastProgressRoute, s.route) ? lastProgress : null);
+    final showMetrics = !weak &&
+        !paused &&
+        (s.state == NavigationState.ready ||
+            s.state == NavigationState.rerouting ||
+            (s.state == NavigationState.guiding && s.route != null));
+    final duration = showMetrics ? (known?.remainingDuration ?? s.route?.duration) : null;
+    final distance = showMetrics ? (known?.remainingMeters ?? s.route?.distanceMeters) : null;
     final road = guiding && !weak ? p?.current?.streetName : null;
     final limit = guiding && !weak ? p?.speedLimit : null;
     final speed = guiding && !weak ? fix?.speed : null;

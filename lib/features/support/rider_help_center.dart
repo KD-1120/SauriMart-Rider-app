@@ -138,7 +138,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1E7),
+                  color: RiderColors.accentSoft,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
@@ -158,7 +158,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
                           SizedBox(height: 5),
                           Text(
                             context.l10n.helpCenterFindAnswersToCommonQuestions,
-                            style: TextStyle(color: Color(0xFF46566D)),
+                            style: TextStyle(color: RiderColors.inkSecondary),
                           ),
                         ],
                       ),
@@ -246,7 +246,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF0F6),
+                  color: RiderColors.tintBlueGrey,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
@@ -332,7 +332,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? const Color(0xFFFFF1E7) : Colors.white,
+        color: selected ? RiderColors.accentSoft : Colors.white,
         shape: RoundedRectangleBorder(
           side: BorderSide(color: selected ? riderAccent : riderBorder),
           borderRadius: BorderRadius.circular(12),
@@ -410,7 +410,7 @@ class _RiderHelpCenterState extends State<RiderHelpCenter> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Text(
                 faq.answer,
-                style: const TextStyle(color: Color(0xFF46566D)),
+                style: const TextStyle(color: RiderColors.inkSecondary),
               ),
             ),
         ],

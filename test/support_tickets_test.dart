@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saurimart_rider/features/support/rider_support_tickets.dart';
 import 'package:saurimart_rider/shared/widgets/rider_dropdown.dart';
+import 'package:saurimart_rider/shared/widgets/rider_page_header.dart';
+import 'package:saurimart_rider/shared/widgets/shell_background.dart';
 
 class _Gateway implements SupportTicketGateway {
   _Gateway({this.fail = false});
@@ -169,7 +171,7 @@ void main() {
         MaterialApp(home: RiderSupportTickets(tickets: tickets)),
       );
       await tester.scrollUntilVisible(
-        find.text('TCK-001'),
+        find.textContaining('TCK-001'),
         150,
         scrollable: find
             .descendant(
@@ -178,14 +180,16 @@ void main() {
             )
             .first,
       );
-      expect(find.text('TCK-001'), findsOneWidget);
+      expect(find.textContaining('TCK-001'), findsOneWidget);
       await tester.ensureVisible(find.text('Resolved (1)'));
       await tester.tap(find.text('Resolved (1)'));
       await tester.pumpAndSettle();
-      expect(find.text('TCK-002'), findsNothing);
+      expect(find.textContaining('TCK-002'), findsNothing);
       await tester.ensureVisible(find.text('Earnings Page'));
       await tester.tap(find.text('Earnings Page'));
       await tester.pumpAndSettle();
+      expect(find.byType(RiderHeaderControls), findsOneWidget);
+      expect(find.byType(ShellCornerPattern), findsOneWidget);
       expect(find.text('Status History'), findsOneWidget);
       expect(find.text('Resolved'), findsWidgets);
     },

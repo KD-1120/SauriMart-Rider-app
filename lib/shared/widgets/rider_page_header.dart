@@ -78,7 +78,7 @@ class RiderPageHeader extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 4),
-      Text(subtitle, style: const TextStyle(color: Color(0xFF46566D))),
+      Text(subtitle, style: const TextStyle(color: RiderColors.inkSecondary)),
     ],
   );
 }

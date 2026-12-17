@@ -5,7 +5,7 @@ import '../../shared/app_theme.dart';
 import 'delivery_job.dart';
 import '../../l10n/l10n.dart';
 
-const flowMuted = Color(0xFF526581);
+const flowMuted = RiderColors.inkMuted;
 
 /// Drag-to-confirm button for irreversible delivery steps, so a pocket tap
 /// cannot mark a pickup or arrival. Screen readers get a plain button.
@@ -212,10 +212,10 @@ class FlowAction extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 color: onTap == null
-                    ? const Color(0xFFEEF2F6)
+                    ? RiderColors.tintSlate
                     : highlight
                     ? riderAccent
-                    : const Color(0xFFFFF1E7),
+                    : RiderColors.accentSoft,
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -244,13 +244,13 @@ class FlowNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = error ? const Color(0xFFAF322B) : const Color(0xFF145B83);
+    final color = error ? RiderColors.danger : RiderColors.blue;
     return Semantics(
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: error ? const Color(0xFFFFF3F1) : const Color(0xFFF1F7FB),
+          color: error ? RiderColors.dangerSoft : RiderColors.tintBlue,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: color.withValues(alpha: 0.3)),
         ),

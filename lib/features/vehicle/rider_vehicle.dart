@@ -344,7 +344,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
       const SizedBox(height: 6),
       Text(
         subtitle,
-        style: const TextStyle(fontSize: 15, color: Color(0xFF46566D)),
+        style: const TextStyle(fontSize: 15, color: RiderColors.inkSecondary),
       ),
     ],
   );
@@ -352,7 +352,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
   Widget _notice(String text, {bool positive = false}) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: positive ? const Color(0xFFE4F5E8) : const Color(0xFFFFF1E8),
+      color: positive ? const Color(0xFFE4F5E8) : RiderColors.accentSoft2,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
@@ -360,7 +360,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
       children: [
         Icon(
           positive ? Icons.check_circle_outline : Icons.info_outline,
-          color: positive ? const Color(0xFF168343) : riderAccent,
+          color: positive ? RiderColors.success3 : riderAccent,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -428,7 +428,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
       const SizedBox(height: 4),
       Text(
         context.l10n.vehicleCaptureClearPhotosOfThe,
-        style: TextStyle(color: Color(0xFF46566D)),
+        style: TextStyle(color: RiderColors.inkSecondary),
       ),
       const SizedBox(height: 14),
       _document(
@@ -510,7 +510,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
               ),
               Text(
                 captured ? 'Photo captured' : subtitle,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF526581)),
+                style: const TextStyle(fontSize: 12, color: RiderColors.inkMuted),
               ),
             ],
           ),
@@ -568,7 +568,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
               width: 90,
               height: 80,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF1E8),
+                color: RiderColors.accentSoft2,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: vehicle.type == 'Bike'
@@ -591,7 +591,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
                 children: [
                   Text(
                     vehicle.type,
-                    style: const TextStyle(color: Color(0xFF526581)),
+                    style: const TextStyle(color: RiderColors.inkMuted),
                   ),
                   const SizedBox(height: 5),
                   Text(
@@ -643,8 +643,8 @@ class _RiderVehicleState extends State<RiderVehicle> {
                     vehicle.verified ? 'Verified' : 'Not submitted',
                     style: TextStyle(
                       color: vehicle.verified
-                          ? const Color(0xFF168343)
-                          : const Color(0xFF85551C),
+                          ? RiderColors.success3
+                          : RiderColors.warning,
                     ),
                   ),
                 ],
@@ -682,10 +682,10 @@ class _RiderVehicleState extends State<RiderVehicle> {
   Widget _buildServerVehicle() {
     final record = _record!;
     final (status, color) = switch (record.review) {
-      VehicleReviewState.verified => ('Verified', const Color(0xFF168343)),
-      VehicleReviewState.underReview => ('Under review', const Color(0xFF85551C)),
+      VehicleReviewState.verified => ('Verified', RiderColors.success3),
+      VehicleReviewState.underReview => ('Under review', RiderColors.warning),
       VehicleReviewState.needsChanges => ('Needs changes', Colors.red),
-      VehicleReviewState.notSubmitted => ('Not submitted', const Color(0xFF85551C)),
+      VehicleReviewState.notSubmitted => ('Not submitted', RiderColors.warning),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -716,7 +716,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
                     child: Container(
                       width: 90,
                       height: 80,
-                      color: const Color(0xFFFFF1E8),
+                      color: RiderColors.accentSoft2,
                       child: record.photoUrl != null
                           ? Image.network(
                               record.photoUrl!,
@@ -731,7 +731,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(record.type, style: const TextStyle(color: Color(0xFF526581))),
+                        Text(record.type, style: const TextStyle(color: RiderColors.inkMuted)),
                         const SizedBox(height: 5),
                         Text(
                           record.model.isEmpty ? 'Vehicle' : record.model,
@@ -782,7 +782,7 @@ class _RiderVehicleState extends State<RiderVehicle> {
         const SizedBox(height: 14),
         Text(
           context.l10n.vehicleToDeliverWithADifferent,
-          style: TextStyle(color: Color(0xFF526581), fontSize: 13),
+          style: TextStyle(color: RiderColors.inkMuted, fontSize: 13),
         ),
       ],
     );

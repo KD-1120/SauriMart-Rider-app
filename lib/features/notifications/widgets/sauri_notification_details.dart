@@ -98,7 +98,7 @@ class SauriNotificationDetails extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 14,
                           height: 1.5,
-                          color: Color(0xFF34465E),
+                          color: RiderColors.inkSoft,
                         ),
                       ),
                       if (n.isExpired()) ...[

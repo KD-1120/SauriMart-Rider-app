@@ -87,15 +87,15 @@ class _RiderSignInState extends State<RiderSignIn> {
   }) {
     const border = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(14)),
-      borderSide: BorderSide(color: Color(0xFFC4D0E1), width: 1.3),
+      borderSide: BorderSide(color: RiderColors.borderStrong, width: 1.3),
     );
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: Color(0xFF566A91)),
+      labelStyle: const TextStyle(color: RiderColors.inkBlueGrey),
       prefixIcon: Icon(icon, size: 24, color: _navy),
       suffixIcon: trailing,
       filled: true,
-      fillColor: const Color(0xFFF8FAFD),
+      fillColor: RiderColors.surfaceCool,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 19),
       border: border,
       enabledBorder: border,
@@ -149,7 +149,7 @@ class _RiderSignInState extends State<RiderSignIn> {
                             context.l10n.signInSignInToYourRider,
                             style: TextStyle(
                               fontSize: 16,
-                              color: Color(0xFF526077),
+                              color: RiderColors.inkSlate,
                             ),
                           ),
                           const SizedBox(height: 28),

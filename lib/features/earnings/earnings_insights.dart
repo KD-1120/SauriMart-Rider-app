@@ -7,7 +7,7 @@ import '../../shared/rider_money.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../l10n/l10n.dart';
 
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 class RiderQuest {
   const RiderQuest({
@@ -166,7 +166,7 @@ class _RiderEarningsInsightsState extends State<RiderEarningsInsights> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE0E8F1)),
+        border: Border.all(color: RiderColors.borderBlueGrey),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,7 +309,7 @@ class _WeeklyGoalScreenState extends State<_WeeklyGoalScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: riderSurface,
     body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
       RiderPageHeader(title: 'Your weekly goal', subtitle: 'Choose a delivery target that works for you.', onBack: () => Navigator.maybePop(context)),
       const SizedBox(height: 22),

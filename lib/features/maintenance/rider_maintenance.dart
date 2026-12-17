@@ -92,7 +92,7 @@ class RiderMaintenance extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               context.l10n.maintenanceTimesMayChangeWeLl,
-                              style: TextStyle(color: Color(0xFF46566D)),
+                              style: TextStyle(color: RiderColors.inkSecondary),
                             ),
                           ],
                         ),

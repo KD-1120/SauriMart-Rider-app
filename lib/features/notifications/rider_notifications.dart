@@ -241,7 +241,7 @@ class _RiderNotificationsState extends State<RiderNotifications> {
                       const SizedBox(height: 4),
                       Text(
                         context.l10n.notificationsStayUpdatedOnYourDeliveries,
-                        style: TextStyle(color: Color(0xFF46566D)),
+                        style: TextStyle(color: RiderColors.inkSecondary),
                       ),
                       const SizedBox(height: 20),
                       SingleChildScrollView(
@@ -282,7 +282,7 @@ class _RiderNotificationsState extends State<RiderNotifications> {
                                 Text(
                                   error,
                                   style: const TextStyle(
-                                    color: Color(0xFFB42318),
+                                    color: RiderColors.danger6,
                                   ),
                                 ),
                                 TextButton(
@@ -362,7 +362,7 @@ class _RiderNotificationsState extends State<RiderNotifications> {
               MaterialLocalizations.of(
                 context,
               ).formatTimeOfDay(TimeOfDay.fromDateTime(item.createdAt)),
-              style: const TextStyle(color: Color(0xFF526581), fontSize: 11),
+              style: const TextStyle(color: RiderColors.inkMuted, fontSize: 11),
             ),
             const SizedBox(height: 4),
             unread

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_navigation_flutter/google_navigation_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -166,13 +167,41 @@ class _SauriMapState extends State<SauriMap> {
   Future<void> _onCreated(GoogleMapViewController controller) async {
     _controller = controller;
     _createdAfter = DateTime.now().difference(_builtAt);
+    await _syncMyLocation();
+    await _sync(fit: true);
+  }
+
+  bool _myLocationOn = false;
+
+  /// Turns on the rider's location dot only once location permission is
+  /// granted: the SDK throws a SecurityException otherwise. Re-checked when
+  /// the app resumes, since the rider may grant it in a system dialog or in
+  /// Settings while the map is open.
+  Future<void> _syncMyLocation() async {
+    final controller = _controller;
+    if (controller == null || !widget.showMyLocation || _myLocationOn) return;
     try {
-      await controller.setMyLocationEnabled(widget.showMyLocation);
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) return;
+      await controller.setMyLocationEnabled(true);
+      _myLocationOn = true;
     } catch (error) {
-      // Location permission missing: the map still shows the pins.
       _recordError('my location: $error');
     }
-    await _sync(fit: true);
+  }
+
+  late final _lifecycle = AppLifecycleListener(onResume: () => unawaited(_syncMyLocation()));
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // start listening
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   Future<void> _sync({required bool fit}) async {
@@ -410,7 +439,7 @@ Future<ImageDescriptor> _pinIcon(SauriPinKind kind) async {
     SauriPinKind.pickup => (riderAccent, Icons.storefront_rounded),
     SauriPinKind.dropoff => (riderInk, Icons.home_rounded),
     SauriPinKind.offer => (riderAccent, Icons.delivery_dining_rounded),
-    SauriPinKind.rider => (const Color(0xFF145B83), Icons.two_wheeler_rounded),
+    SauriPinKind.rider => (RiderColors.blue, Icons.two_wheeler_rounded),
   };
   const size = 96.0;
   final recorder = ui.PictureRecorder();

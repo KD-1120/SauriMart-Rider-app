@@ -7,7 +7,7 @@ import '../../shared/rider_money.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../l10n/l10n.dart';
 
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 /// What a completed delivery paid the rider, and how that was reached.
 class DeliveryEarnings {
@@ -194,7 +194,7 @@ class RiderDeliveryDetails extends StatelessWidget {
     final completed = details.status.toLowerCase().contains('complet');
     final canceled = details.status.toLowerCase().contains('cancel');
     final statusColor = completed
-        ? const Color(0xFF168541)
+        ? RiderColors.success2
         : canceled
         ? const Color(0xFFB5363E)
         : const Color(0xFF23649A);

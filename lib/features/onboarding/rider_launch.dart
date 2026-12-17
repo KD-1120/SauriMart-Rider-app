@@ -163,7 +163,7 @@ class _RiderLaunchState extends State<RiderLaunch> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: splashBars,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: riderSurface,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) => Align(

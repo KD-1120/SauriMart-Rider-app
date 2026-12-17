@@ -153,15 +153,15 @@ class GuidanceInstructionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
                         children: [
-                          Icon(icon, size: filled ? 64 : 56, color: text),
-                          const SizedBox(width: 18),
+                          Icon(icon, size: filled ? 44 : 38, color: text),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,7 +173,7 @@ class GuidanceInstructionCard extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: text,
-                                    fontSize: filled ? 34 : 30,
+                                    fontSize: filled ? 26 : 22,
                                     fontWeight: FontWeight.w800,
                                     height: 1.1,
                                   ),
@@ -186,7 +186,7 @@ class GuidanceInstructionCard extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: filled ? text : muted,
-                                      fontSize: filled ? 22 : 20,
+                                      fontSize: filled ? 17 : 16,
                                       fontWeight: filled ? FontWeight.w600 : FontWeight.w400,
                                       height: 1.15,
                                     ),

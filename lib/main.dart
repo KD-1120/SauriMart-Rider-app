@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:saurimart_navigation/navigation_view.dart' show registerNavigationLicenses;
 
 import 'features/notifications/sauri_notification_alerts.dart';
@@ -10,6 +11,7 @@ import 'features/notifications/widgets/sauri_notification_banner.dart';
 import 'features/notifications/widgets/sauri_notification_details.dart';
 import 'features/onboarding/rider_launch.dart';
 import 'services/rider_services.dart';
+import 'services/server_clock.dart';
 import 'shared/app_theme.dart';
 import 'shared/crash_reporting.dart';
 import 'shared/low_data_mode.dart';
@@ -28,6 +30,7 @@ void main() {
   // Not awaited: startup must not wait on platform channels.
   unawaited(RiderSession.loadAppBuild());
   unawaited(LowDataMode.load());
+  unawaited(ServerClock.restore());
   final hub = SauriNotificationHub.instance;
   if (SauriPushService.supported) hub.alerts = SauriRingtonePlayer();
   hub.attachDetailsOpener((notification) {
@@ -64,7 +67,31 @@ class RiderApp extends StatelessWidget {
           // route, so they survive navigation.
           child: SauriNotificationHost(
             hub: SauriNotificationHub.instance,
-            child: child ?? const SizedBox.shrink(),
+            child: Stack(
+              children: [
+                child ?? const SizedBox.shrink(),
+                // Android 15+ draws apps edge to edge and ignores a status
+                // bar colour, so paint a white bar behind the status icons.
+                // Painted above every route, its dark-icon style is the one
+                // the system reads for the status bar.
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: media.padding.top,
+                  child: const IgnorePointer(
+                    child: AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: SystemUiOverlayStyle(
+                        statusBarColor: Colors.white,
+                        statusBarIconBrightness: Brightness.dark,
+                        statusBarBrightness: Brightness.light,
+                      ),
+                      child: ColoredBox(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

@@ -16,12 +16,28 @@ if (file("google-services.json").exists()) {
     logger.warn("google-services.json not found: Firebase push notifications and Crashlytics are disabled.")
 }
 
-// Release signing. Create android/key.properties (git-ignored) with
-// storeFile, storePassword, keyAlias and keyPassword. Without it, release
-// builds fall back to the debug key, whose fingerprint differs per machine.
+// Release signing properties are stored outside version control.
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
+}
+val releaseSigningFields = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val releaseSigningConfigured = releaseSigningFields.all {
+    !keystoreProperties.getProperty(it).isNullOrBlank()
+}
+
+val validateReleaseSigning = tasks.register("validateReleaseSigning") {
+    doLast {
+        check(releaseSigningConfigured) {
+            "Release signing requires storeFile, storePassword, keyAlias and keyPassword in android/key.properties."
+        }
+        check(file(keystoreProperties.getProperty("storeFile")).isFile) {
+            "Release signing keystore was not found; check storeFile in android/key.properties."
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "preReleaseBuild") dependsOn(validateReleaseSigning)
 }
 
 // Google Maps/Navigation key: the GOOGLE_NAVIGATION_ANDROID_KEY environment
@@ -69,7 +85,7 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProperties.containsKey("storeFile")) {
+        if (releaseSigningConfigured) {
             create("release") {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
@@ -82,7 +98,6 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debug")
             // The Navigation SDK's map loads its own assets (location dot,
             // chevrons, compass, raw renderer files) by name, which the
             // resource shrinker cannot see. With shrinking on, those assets

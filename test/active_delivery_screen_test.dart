@@ -16,6 +16,8 @@ import 'package:saurimart_rider/features/delivery_flow/geofence_monitor.dart';
 import 'package:saurimart_rider/features/notifications/sauri_notification.dart';
 import 'package:saurimart_rider/services/rider_services.dart';
 import 'package:saurimart_rider/shared/widgets/sauri_map.dart';
+import 'package:saurimart_rider/shared/widgets/rider_page_header.dart';
+import 'package:saurimart_rider/shared/widgets/shell_background.dart';
 
 final _pickup = NavigationPoint(5.55, -0.20);
 final _dropoff = NavigationPoint(5.6037, -0.187);
@@ -281,6 +283,33 @@ void main() {
     },
   );
 
+  testWidgets('collapsed sheet is a card above the system navigation bar', (tester) async {
+    tester.view.padding = FakeViewPadding(bottom: 48 * tester.view.devicePixelRatio);
+    tester.view.viewPadding = FakeViewPadding(bottom: 48 * tester.view.devicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await pump(tester);
+    await tester.drag(find.text('Heading to pickup'), const Offset(0, 700));
+    await settle(tester);
+
+    final chevron = find.byTooltip('Show delivery details');
+    expect(chevron, findsOneWidget);
+    final card = tester.getRect(
+      find.ancestor(of: find.text('Heading to pickup'), matching: find.byType(Material)).first,
+    );
+    // Clear of the 48 px navigation bar, with side margins.
+    expect(card.bottom, lessThanOrEqualTo(900 - 48 - 8));
+    expect(card.left, greaterThan(0));
+    expect(card.right, lessThan(420));
+    // The whole summary row fits inside the card.
+    expect(tester.getRect(chevron).bottom, lessThanOrEqualTo(card.bottom));
+    expect(find.text('GH₵18.50'), findsOneWidget);
+
+    await tester.tap(chevron);
+    await settle(tester);
+    expect(find.byTooltip('Show delivery details'), findsNothing);
+  });
+
   testWidgets('shows server refusals without advancing', (tester) async {
     final gateway = FakeGateway()
       ..reject = DeliveryActionException(
@@ -530,6 +559,8 @@ void main() {
     await pump(tester, gateway: gateway);
     await tester.tap(find.byTooltip('Can’t complete delivery'));
     await settle(tester);
+    expect(find.byType(RiderPageHeader), findsOneWidget);
+    expect(find.byType(ShellCornerPattern), findsOneWidget);
     expect(find.text('Order isn’t ready'), findsOneWidget);
     expect(
       find.text('Customer refused the order'),
@@ -547,6 +578,11 @@ void main() {
   });
 
   test('issue reasons depend on the stage', () {
+    for (final stage in DeliveryStage.values) {
+      final issues = issuesFor(stage);
+      expect(issues, hasLength(6));
+      expect(issues.last.code, 'OTHER');
+    }
     expect(
       issuesFor(DeliveryStage.atPickup).map((i) => i.code),
       contains('RESTAURANT_NOT_READY'),

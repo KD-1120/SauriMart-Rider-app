@@ -167,7 +167,7 @@ class _DeliveryCodeScreenState extends State<DeliveryCodeScreen> {
                             border: Border.all(
                               width: 2,
                               color: _error != null
-                                  ? const Color(0xFFAF322B)
+                                  ? RiderColors.danger
                                   : i == code.length && !locked
                                   ? riderAccent
                                   : riderBorder,

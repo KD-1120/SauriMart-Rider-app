@@ -281,7 +281,7 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
     final verify = widget.verify;
     const outline = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(14)),
-      borderSide: BorderSide(color: Color(0xFFC4D0E1), width: 1.3),
+      borderSide: BorderSide(color: RiderColors.borderStrong, width: 1.3),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -357,7 +357,7 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                         : "Enter the email address linked to your account and we’ll send you a verification code.",
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
-                                      color: Color(0xFF526077),
+                                      color: RiderColors.inkSlate,
                                       fontSize: 16,
                                       height: 1.4,
                                     ),
@@ -408,7 +408,7 @@ class _AuthCodeFormState extends State<_AuthCodeForm> {
                                             decoration: InputDecoration(
                                               labelText: context.l10n.authCodeEmailAddress,
                                               labelStyle: const TextStyle(
-                                                color: Color(0xFF566A91),
+                                                color: RiderColors.inkBlueGrey,
                                               ),
                                               prefixIcon: const Icon(
                                                 Icons.mail_outline_rounded,
@@ -583,7 +583,7 @@ class _VerificationCodeInputState extends State<_VerificationCodeInput> {
   Widget build(BuildContext context) {
     const outline = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(14)),
-      borderSide: BorderSide(color: Color(0xFFC4D0E1), width: 1.3),
+      borderSide: BorderSide(color: RiderColors.borderStrong, width: 1.3),
     );
     return FormField<String>(
       validator: (code) =>

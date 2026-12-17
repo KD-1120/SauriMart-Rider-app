@@ -1543,7 +1543,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeSaurimartUsesYourLocationWhile.
   ///
   /// In en, this message translates to:
-  /// **'SauriMart uses your location while you are online, including when the app is in the background, to find deliveries and share your progress. Allow location all the time in device settings.'**
+  /// **'SauriMart Rider collects location data while you are online to find nearby deliveries and share delivery progress with dispatch, even when the app is in the background or not in use. Allow location all the time in device settings.'**
   String get homeSaurimartUsesYourLocationWhile;
 
   /// No description provided for @homeLocationWhileOnline.

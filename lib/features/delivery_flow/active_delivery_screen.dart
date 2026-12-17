@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -503,7 +504,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
                   const SizedBox(width: 8),
                   IconButton.filled(
                     tooltip: context.l10n.activeDeliverySafetyAndSos,
-                    style: IconButton.styleFrom(backgroundColor: const Color(0xFFC62828)),
+                    style: IconButton.styleFrom(backgroundColor: RiderColors.danger2),
                     onPressed: () => openRiderSafety(
                       context,
                       deliveryId: stop.id,
@@ -525,8 +526,9 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
           LayoutBuilder(
             builder: (context, constraints) {
               final height = constraints.maxHeight;
-              // The summary plus the system navigation bar, which overlaps the sheet's bottom.
-              final summaryPx = (_collapsedPx ?? 120) + MediaQuery.viewPaddingOf(context).bottom;
+              // The summary card floats above the system navigation bar with a
+              // gap ([_collapsedGap]), so it never sits under the device controls.
+              final summaryPx = (_collapsedPx ?? 120) + MediaQuery.viewPaddingOf(context).bottom + _collapsedGap;
               final collapsed = (summaryPx / height).clamp(0.1, _sheetDefault - 0.05);
               _collapsedFraction = collapsed;
               return DraggableScrollableSheet(
@@ -549,13 +551,14 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
   }
 
   /// Measures where the stage title and pay end, so the collapsed sheet shows
-  /// exactly that. Only measured with the list scrolled to the top.
+  /// exactly that (the 12 px gap under the summary, not the content below).
+  /// Only measured with the list scrolled to the top.
   void _measureSummary(ScrollController list) {
     if (!mounted || (list.hasClients && list.offset > 0)) return;
     final sheet = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
     final summary = _summaryKey.currentContext?.findRenderObject() as RenderBox?;
     if (sheet == null || summary == null || !sheet.hasSize || !summary.hasSize) return;
-    final bottom = summary.localToGlobal(Offset(0, summary.size.height), ancestor: sheet).dy + 18;
+    final bottom = summary.localToGlobal(Offset(0, summary.size.height), ancestor: sheet).dy + 14;
     if (_collapsedPx == null || (bottom - _collapsedPx!).abs() > 2) {
       setState(() => _collapsedPx = bottom);
     }
@@ -571,13 +574,29 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
     );
   }
 
-  Widget _sheetSurface(ScrollController controller, DeliveryJob job, DeliveryStop stop, double collapsed) =>
-            // A Material surface (not a decorated box) so list tiles keep their ink.
-            Material(
+  /// Space around the collapsed summary card: at its sides and between it and
+  /// the system navigation bar.
+  static const _collapsedGap = 12.0;
+
+  Widget _sheetSurface(ScrollController controller, DeliveryJob job, DeliveryStop stop, double collapsed) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    // Collapsed: a floating card inside the safe area. Open: a bottom sheet
+    // whose list ends above the system navigation bar.
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      padding: _sheetCollapsed
+          ? EdgeInsets.fromLTRB(_collapsedGap, 0, _collapsedGap, bottomInset + _collapsedGap)
+          : EdgeInsets.zero,
+      // A Material surface (not a decorated box) so list tiles keep their ink.
+      child: Material(
               key: _sheetKey,
               color: Colors.white,
-              elevation: 0,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              elevation: _sheetCollapsed ? 6 : 0,
+              shadowColor: Colors.black26,
+              borderRadius: _sheetCollapsed
+                  ? BorderRadius.circular(24)
+                  : const BorderRadius.vertical(top: Radius.circular(24)),
               clipBehavior: Clip.antiAlias,
               child: RefreshIndicator(
                 onRefresh: _refresh,
@@ -601,14 +620,16 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
                         ),
                       ),
                       SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                        padding: EdgeInsets.fromLTRB(20, 0, 20, 28 + bottomInset),
                         sliver: SliverList(delegate: SliverChildListDelegate(parts.body)),
                       ),
                     ],
                   );
                 }),
               ),
-            );
+            ),
+    );
+  }
 
   /// The sheet in two parts: [header] stays pinned at the top (handle and the
   /// one-line summary, which is all the collapsed sheet shows); [body] scrolls.
@@ -652,47 +673,56 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with Widget
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontFamily: 'Boing', fontSize: 21, color: riderInk),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  [
-                    stop.label,
-                    if (distance != null)
-                      _geofence.zone == GeofenceZone.arrived ? 'You’re here' : '${formatDistance(distance)} away',
-                  ].join(' · '),
-                  style: const TextStyle(color: flowMuted, fontSize: 13),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      toPickupLeg ? Icons.storefront_outlined : Icons.local_shipping_outlined,
+                      size: 17,
+                      color: flowMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        [
+                          stop.label,
+                          if (distance != null)
+                            _geofence.zone == GeofenceZone.arrived
+                                ? 'You’re here'
+                                // Minutes while moving; distance when stopped.
+                                : switch (_geofence.etaMinutes) {
+                                    final eta? => '${math.max(1, eta.round())} min away',
+                                    _ => '${formatDistance(distance)} away',
+                                  },
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: flowMuted, fontSize: 13),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           if (stop.earningsText != null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: const Color(0xFFE8F6EC), borderRadius: BorderRadius.circular(20)),
-              child: Text(stop.earningsText!, style: const TextStyle(color: Color(0xFF11783D), fontSize: 13)),
+              margin: const EdgeInsets.only(left: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: RiderColors.successSoft, borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                stop.earningsText!,
+                style: const TextStyle(color: RiderColors.success, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
             ),
-          // Collapsed, the sheet is a one-line summary: keep the main action in reach.
+          // Collapsed, the sheet is a one-line summary: a chevron restores it.
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
-            child: _sheetCollapsed && (toPickupLeg ? stop.pickup : stop.dropoff) != null
-                ? Padding(
-                    padding: const EdgeInsets.only(left: 10),
-                    child: Material(
-                      color: riderAccent,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => _navigate(job, stop),
-                        child: Padding(
-                          padding: const EdgeInsets.all(11),
-                          child: Icon(
-                            Icons.navigation_rounded,
-                            color: Colors.white,
-                            size: 22,
-                            semanticLabel: context.l10n.activeDeliveryNavigate,
-                          ),
-                        ),
-                      ),
-                    ),
+            child: _sheetCollapsed
+                ? IconButton(
+                    onPressed: onHandleTap,
+                    tooltip: 'Show delivery details',
+                    icon: const Icon(Icons.keyboard_arrow_up_rounded, color: riderInk, size: 28),
                   )
                 : const SizedBox.shrink(),
           ),

@@ -8,7 +8,7 @@ import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../l10n/l10n.dart';
 
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 /// Two-step verification state (`GET /rider/auth/2fa`).
 class TwoFactorStatus {
@@ -243,7 +243,7 @@ class _RiderTwoFactorScreenState extends State<RiderTwoFactorScreen> {
                   const SizedBox(height: 10),
                   TextButton(
                     onPressed: _busy ? null : () => _manage(disable: true),
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFAF322B), minimumSize: const Size.fromHeight(46)),
+                    style: TextButton.styleFrom(foregroundColor: RiderColors.danger, minimumSize: const Size.fromHeight(46)),
                     child: Text(context.l10n.twoFactorTurnOffTwoStepVerification),
                   ),
                 ],
@@ -267,13 +267,13 @@ class _StatusCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: on ? const Color(0xFFE8F6EC) : Colors.white,
+        color: on ? RiderColors.successSoft : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: on ? const Color(0xFFB7E0C3) : riderBorder),
       ),
       child: Row(
         children: [
-          Icon(on ? Icons.verified_user_rounded : Icons.shield_outlined, color: on ? const Color(0xFF11783D) : riderAccent, size: 34),
+          Icon(on ? Icons.verified_user_rounded : Icons.shield_outlined, color: on ? RiderColors.success : riderAccent, size: 34),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

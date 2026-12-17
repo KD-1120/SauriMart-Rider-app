@@ -8,7 +8,7 @@ import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 class ReferralRecord {
   const ReferralRecord({required this.name, required this.status});
@@ -121,7 +121,7 @@ class RiderReferrals extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFD),
+        backgroundColor: riderSurface,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -193,7 +193,7 @@ class RiderReferrals extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F4F7),
+                        color: RiderColors.tintGrey2,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
@@ -399,7 +399,7 @@ class _Stat extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: const Color(0xFFF8F3EF),
+          color: RiderColors.surfaceWarm,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, color: _orange),
@@ -445,7 +445,7 @@ class _Step extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 19,
-                backgroundColor: const Color(0xFFF8F3EF),
+                backgroundColor: RiderColors.surfaceWarm,
                 child: Text(
                   number,
                   style: const TextStyle(

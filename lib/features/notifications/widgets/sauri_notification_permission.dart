@@ -34,7 +34,7 @@ class SauriNotificationPermissionOnboarding extends StatelessWidget {
                   width: 120,
                   height: 120,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFFFF1E7),
+                    color: RiderColors.accentSoft,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -141,7 +141,7 @@ class SauriNotificationPermissionCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFF102E50),
+      color: RiderColors.navy,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(

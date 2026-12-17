@@ -80,7 +80,7 @@ class RiderReviews extends StatelessWidget {
                           Text(
                             context.l10n.reviewsLatest(reviews.length),
                             style: const TextStyle(
-                              color: Color(0xFF526581),
+                              color: RiderColors.inkMuted,
                               fontSize: 12,
                             ),
                           ),
@@ -106,7 +106,7 @@ class RiderReviews extends StatelessWidget {
                 ? Center(
                     child: Text(
                       context.l10n.reviewsNoReviewsYet,
-                      style: TextStyle(color: Color(0xFF526581)),
+                      style: TextStyle(color: RiderColors.inkMuted),
                     ),
                   )
                 : ListView.separated(
@@ -132,7 +132,7 @@ class _RatingSummary extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(22),
     decoration: BoxDecoration(
-      color: const Color(0xFF092448),
+      color: RiderColors.navyDeep,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
@@ -255,7 +255,7 @@ class _RatingBreakdown extends StatelessWidget {
                         textAlign: TextAlign.right,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF526581),
+                          color: RiderColors.inkMuted,
                         ),
                       ),
                     ),
@@ -327,7 +327,7 @@ class _ReviewCard extends StatelessWidget {
         children: [
           const CircleAvatar(
             backgroundColor: Color(0xFFE3EAF1),
-            child: Icon(Icons.person, color: Color(0xFF526581)),
+            child: Icon(Icons.person, color: RiderColors.inkMuted),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -350,7 +350,7 @@ class _ReviewCard extends StatelessWidget {
                     Text(
                       '${_months[date.month - 1]} ${date.day}, ${date.year}',
                       style: const TextStyle(
-                        color: Color(0xFF526581),
+                        color: RiderColors.inkMuted,
                         fontSize: 12,
                       ),
                     ),

@@ -91,11 +91,11 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
   InputDecoration _decoration(String label, bool hidden, VoidCallback toggle) {
     const border = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(14)),
-      borderSide: BorderSide(color: Color(0xFFC4D0E1), width: 1.3),
+      borderSide: BorderSide(color: RiderColors.borderStrong, width: 1.3),
     );
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: Color(0xFF566A91)),
+      labelStyle: const TextStyle(color: RiderColors.inkBlueGrey),
       prefixIcon: const Icon(Icons.lock_outline_rounded, color: _navy),
       suffixIcon: IconButton(
         tooltip: hidden ? 'Show $label' : 'Hide $label',
@@ -106,7 +106,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
         ),
       ),
       filled: true,
-      fillColor: const Color(0xFFF8FAFD),
+      fillColor: RiderColors.surfaceCool,
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
@@ -120,7 +120,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.dark,
     child: Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: RiderColors.surface,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -170,7 +170,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                                 context.l10n.resetPasswordChooseANewPasswordFor,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: Color(0xFF526077),
+                                  color: RiderColors.inkSlate,
                                   fontSize: 16,
                                   height: 1.4,
                                 ),
@@ -243,7 +243,7 @@ class _RiderResetPasswordState extends State<RiderResetPassword> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(18),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF8F3EF),
+                                  color: RiderColors.surfaceWarm,
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Row(

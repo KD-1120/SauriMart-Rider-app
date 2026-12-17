@@ -4,6 +4,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/low_data_mode.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import '../../shared/widgets/rider_option_icon.dart';
 import 'rider_licenses.dart';
 
 class NotificationPreferences {
@@ -138,6 +139,7 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 8),
     _SettingsRow(
       icon: Icons.shield_outlined,
+      blue: true,
       title: context.l10n.settingsSecurityAccount,
       subtitle: context.l10n.settingsPasswordAndAccountSecurity,
       onTap: widget.onSecurity ?? () => _unavailable('Security & Account'),
@@ -153,6 +155,7 @@ class _RiderSettingsState extends State<RiderSettings> {
       const SizedBox(height: 8),
       _SettingsRow(
         icon: Icons.health_and_safety_outlined,
+        blue: true,
         title: context.l10n.settingsSafetyTitle,
         subtitle: context.l10n.settingsSafetySubtitle,
         onTap: widget.onSafety,
@@ -165,7 +168,7 @@ class _RiderSettingsState extends State<RiderSettings> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         child: SwitchListTile(
-          secondary: const Icon(Icons.data_saver_on_outlined, color: riderInk),
+          secondary: const RiderOptionIcon(Icons.data_saver_on_outlined),
           title: Text(context.l10n.settingsLowDataTitle, style: const TextStyle(color: riderInk, fontWeight: FontWeight.w600)),
           subtitle: Text(context.l10n.settingsLowDataSubtitle),
           value: on,
@@ -178,6 +181,7 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 8),
     _SettingsRow(
       icon: Icons.headset_mic_outlined,
+      blue: true,
       title: context.l10n.settingsHelpCenter,
       subtitle: context.l10n.settingsGetHelpFaqsAndSupport,
       onTap: widget.onHelp ?? () => _unavailable('Help Center'),
@@ -194,6 +198,7 @@ class _RiderSettingsState extends State<RiderSettings> {
     const SizedBox(height: 8),
     _SettingsRow(
       icon: Icons.info_outline,
+      blue: true,
       title: context.l10n.settingsAppVersion,
       trailing: '1.0.0 (1)',
     ),
@@ -222,7 +227,7 @@ class _RiderSettingsState extends State<RiderSettings> {
     Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF102E50),
+        color: RiderColors.navy,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -299,13 +304,6 @@ class _RiderSettingsState extends State<RiderSettings> {
       onChanged: (v) =>
           widget.onPreferencesChanged(widget.preferences.copyWith(sms: v)),
     ),
-    const SizedBox(height: 12),
-    const Text(
-      'Your choices are saved to your account. Delivery and earnings switches control alerts while the app is open; '
-      'when it is closed, alerts follow your device’s notification settings. '
-      'Sign-in codes are always sent.',
-      style: TextStyle(color: Color(0xFF526581), fontSize: 12),
-    ),
   ];
 }
 
@@ -318,7 +316,7 @@ class _SectionLabel extends StatelessWidget {
     style: const TextStyle(
       fontFamily: 'Boing',
       fontSize: 16,
-      color: Color(0xFF526581),
+      color: RiderColors.inkMuted,
     ),
   );
 }
@@ -332,12 +330,13 @@ class _SettingsRow extends StatelessWidget {
     this.onTap,
     this.highlighted = false,
     this.destructive = false,
+    this.blue = false,
   });
   final IconData icon;
   final String title;
   final String? subtitle, trailing;
   final VoidCallback? onTap;
-  final bool highlighted, destructive;
+  final bool highlighted, destructive, blue;
   @override
   Widget build(BuildContext context) {
     final tint = destructive ? const Color(0xFFC82320) : riderInk;
@@ -345,7 +344,7 @@ class _SettingsRow extends StatelessWidget {
       color: destructive
           ? const Color(0xFFFFF1F1)
           : highlighted
-          ? const Color(0xFFFFF0E4)
+          ? RiderColors.accentSoft3
           : Colors.white,
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: riderBorder),
@@ -358,19 +357,7 @@ class _SettingsRow extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: destructive
-                      ? const Color(0xFFFFE2DF)
-                      : highlighted
-                      ? const Color(0xFFFFE2CA)
-                      : const Color(0xFFEDF0F3),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: tint),
-              ),
+              RiderOptionIcon(icon, blue: blue, destructive: destructive),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -388,7 +375,7 @@ class _SettingsRow extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: const TextStyle(
-                          color: Color(0xFF46566D),
+                          color: RiderColors.inkSecondary,
                           fontSize: 12,
                         ),
                       ),
@@ -399,7 +386,7 @@ class _SettingsRow extends StatelessWidget {
                 Text(
                   trailing!,
                   style: const TextStyle(
-                    color: Color(0xFF526581),
+                    color: RiderColors.inkMuted,
                     fontSize: 12,
                   ),
                 ),
@@ -434,15 +421,7 @@ class _NotificationRow extends StatelessWidget {
     ),
     child: Row(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: const Color(0xFFEDF0F3),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: riderInk, size: 22),
-        ),
+        RiderOptionIcon(icon, blue: icon == Icons.local_shipping_outlined || icon == Icons.mail_outline),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -458,7 +437,7 @@ class _NotificationRow extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                style: const TextStyle(color: Color(0xFF46566D), fontSize: 12),
+                style: const TextStyle(color: RiderColors.inkSecondary, fontSize: 12),
               ),
             ],
           ),

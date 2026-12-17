@@ -33,7 +33,7 @@ class DeliveryOutcomeScreen extends StatelessWidget {
     final (icon, color, title, message) = switch (outcome) {
       DeliveryOutcome.delivered => (
         Icons.check_circle_rounded,
-        const Color(0xFF11783D),
+        RiderColors.success,
         'Delivered!',
         nextStop == null ? 'Great job. You’re ready for your next request.' : 'Nice. Head to your next stop.',
       ),
@@ -45,7 +45,7 @@ class DeliveryOutcomeScreen extends StatelessWidget {
       ),
       DeliveryOutcome.cancelled => (
         Icons.cancel_outlined,
-        const Color(0xFFAF322B),
+        RiderColors.danger,
         'Delivery cancelled',
         'This order was cancelled. If you already collected it, contact support for return instructions.',
       ),
@@ -90,7 +90,7 @@ class DeliveryOutcomeScreen extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF102E50),
+                      color: RiderColors.navy,
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Column(

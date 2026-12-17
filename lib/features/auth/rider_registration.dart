@@ -246,7 +246,7 @@ class _RiderRegistrationState extends State<RiderRegistration> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: riderSurface,
         body: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,

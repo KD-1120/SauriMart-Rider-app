@@ -50,15 +50,15 @@ void main() {
 
     await tester.tap(find.text('Shifts (Optional)'));
     await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(find.text('08:00–12:00'), 200);
-    expect(find.text('08:00–12:00'), findsOneWidget);
-    tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
-    await tester.pump();
-    await tester.tap(find.text('Save availability'));
+    expect(find.text('When you usually ride'), findsNothing);
+    await tester.scrollUntilVisible(find.text('08:00 – 12:00'), 200);
+    expect(find.text('08:00 – 12:00'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Monday 08:00 to 12:00 active'));
+    await tester.pumpAndSettle();
+    expect(gateway.saved.single.active, isFalse);
+    await tester.tap(find.byTooltip('Remove availability'));
     await tester.pumpAndSettle();
     expect(gateway.saved, isEmpty);
-
     await tester.scrollUntilVisible(find.text('Full'), -200);
     expect(find.text('Mon 7/12 · 09:00–13:00'), findsOneWidget);
     expect(find.text('Osu · 2 places left'), findsOneWidget);
@@ -80,8 +80,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Shifts (Optional)'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Add availability'), 200);
-    expect(find.text('Make time for deliveries'), findsOneWidget);
+    expect(find.text('When you usually ride'), findsNothing);
     expect(find.text('Monday'), findsNothing);
     await tester.tap(find.text('Add availability'));
     await tester.pumpAndSettle();
@@ -95,9 +94,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tuesday'), findsOneWidget);
     expect(find.text('Monday'), findsNothing);
-    await tester.ensureVisible(find.text('Save availability'));
-    await tester.tap(find.text('Save availability'));
-    await tester.pumpAndSettle();
     expect(gateway.saved.single.day, 2);
     expect(gateway.saved.single.start, '08:00');
     expect(gateway.saved.single.end, '12:00');

@@ -150,7 +150,7 @@ class _SauriCountdownState extends State<SauriCountdown> {
               backgroundColor: widget.light
                   ? Colors.white.withValues(alpha: 0.18)
                   : const Color(0xFFFFE3CF),
-              color: urgent ? const Color(0xFFE5483B) : riderAccent,
+              color: urgent ? RiderColors.danger3 : riderAccent,
             ),
             Center(
               child: Text(
@@ -286,7 +286,7 @@ class _SauriNotificationOverlayState extends State<SauriNotificationOverlay>
                           style: const TextStyle(
                             fontSize: 14,
                             height: 1.4,
-                            color: Color(0xFF34465E),
+                            color: RiderColors.inkSoft,
                           ),
                         ),
                       const SizedBox(height: 20),
@@ -411,7 +411,7 @@ class _TimeBarState extends State<_TimeBar>
         value: _controller.value,
         minHeight: 5,
         backgroundColor: const Color(0xFFFFE3CF),
-        color: left.inSeconds < 10 ? const Color(0xFFE5483B) : riderAccent,
+        color: left.inSeconds < 10 ? RiderColors.danger3 : riderAccent,
       );
     },
   );

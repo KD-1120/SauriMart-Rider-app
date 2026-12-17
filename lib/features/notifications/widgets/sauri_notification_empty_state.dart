@@ -31,7 +31,7 @@ class SauriNotificationEmptyState extends StatelessWidget {
             children: [
               Container(
                 decoration: const BoxDecoration(
-                  color: Color(0xFFFFF1E7),
+                  color: RiderColors.accentSoft,
                   shape: BoxShape.circle,
                 ),
               ),

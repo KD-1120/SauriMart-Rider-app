@@ -12,7 +12,7 @@ import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
-const _muted = Color(0xFF526077);
+const _muted = RiderColors.inkSlate;
 
 class PersonalInformation {
   const PersonalInformation({
@@ -263,7 +263,7 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFD),
+        backgroundColor: riderSurface,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -482,7 +482,7 @@ class _RiderPersonalInformationState extends State<RiderPersonalInformation> {
                                             width: 44,
                                             height: 44,
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFF8F3EF),
+                                              color: RiderColors.surfaceWarm,
                                               borderRadius:
                                                   BorderRadius.circular(11),
                                             ),

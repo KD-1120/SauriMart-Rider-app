@@ -187,12 +187,12 @@ class _OfflineRegionSectionState extends State<OfflineRegionSection> {
                     : latest != null
                     ? '${latest.label} · ${_size(latest.manifest.totalBytes)} download'
                     : _region!.label,
-                style: const TextStyle(color: Color(0xFF46566D)),
+                style: const TextStyle(color: RiderColors.inkSecondary),
               ),
             const SizedBox(height: 6),
             Text(
               context.l10n.offlineRegionSectionKeepsTheMapVisibleWithout,
-              style: TextStyle(color: Color(0xFF46566D), fontSize: 13),
+              style: TextStyle(color: RiderColors.inkSecondary, fontSize: 13),
             ),
             if (progress != null) ...[
               const SizedBox(height: 12),

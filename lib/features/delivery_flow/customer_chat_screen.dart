@@ -138,7 +138,7 @@ class _CustomerChatScreenState extends State<CustomerChatScreen> {
                             decoration: BoxDecoration(
                               color: message.fromRider
                                   ? const Color(0xFFFFEFE3)
-                                  : const Color(0xFFEAF0F6),
+                                  : RiderColors.tintBlueGrey,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Text(

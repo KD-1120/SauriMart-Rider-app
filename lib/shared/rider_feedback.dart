@@ -46,13 +46,13 @@ class RiderInlineNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? const Color(0xFFAF322B) : const Color(0xFF145B83);
+    final color = isError ? RiderColors.danger : RiderColors.blue;
     return Semantics(
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isError ? const Color(0xFFFFF3F1) : const Color(0xFFF1F7FB),
+          color: isError ? RiderColors.dangerSoft : RiderColors.tintBlue,
           border: Border.all(color: color.withValues(alpha: 0.3)),
           borderRadius: BorderRadius.circular(10),
         ),
@@ -122,13 +122,13 @@ void showRiderNotice(
   final messenger = ScaffoldMessenger.of(context);
   final (color, background, icon, defaultTitle) = switch (type) {
     RiderNoticeType.information => (
-      const Color(0xFF145B83),
-      const Color(0xFFF1F7FB),
+      RiderColors.blue,
+      RiderColors.tintBlue,
       Icons.info_outline,
       'Notice',
     ),
     RiderNoticeType.success => (
-      const Color(0xFF11783D),
+      RiderColors.success,
       const Color(0xFFF0F9F2),
       Icons.check_circle_outline,
       'Done',
@@ -140,8 +140,8 @@ void showRiderNotice(
       'Please note',
     ),
     RiderNoticeType.error => (
-      const Color(0xFFAF322B),
-      const Color(0xFFFFF3F1),
+      RiderColors.danger,
+      RiderColors.dangerSoft,
       Icons.error_outline,
       'Something went wrong',
     ),

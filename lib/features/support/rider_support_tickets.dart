@@ -231,7 +231,7 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                       Text(
                         context.l10n.supportTicketsYouHavenTRaisedAny,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF46566D)),
+                        style: TextStyle(color: RiderColors.inkSecondary),
                       ),
                       const SizedBox(height: 28),
                       SizedBox(
@@ -267,9 +267,9 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
               ),
               const SizedBox(height: 20),
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.fromLTRB(24, 22, 16, 22),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF092448),
+                  color: RiderColors.navyDeep,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
@@ -302,7 +302,7 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                           const SizedBox(height: 8),
                           Text(
                             context.l10n.supportTicketsCreateASupportTicketAnd,
-                            style: TextStyle(color: Colors.white),
+                            style: const TextStyle(color: Color(0xFFD9E4F1), fontSize: 13, height: 1.4),
                           ),
                           const SizedBox(height: 14),
                           FilledButton.icon(
@@ -317,7 +317,7 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
                     Flexible(
                       child: Image.asset(
                         'assets/brand/support-agent.webp',
-                        height: 145,
+                        height: 125,
                         fit: BoxFit.contain,
                         excludeFromSemantics: true,
                       ),
@@ -405,7 +405,7 @@ class _RiderSupportTicketsState extends State<RiderSupportTickets> {
       label: Text('$label ($count)'),
       selected: _filter == status,
       onSelected: (_) => setState(() => _filter = status),
-      selectedColor: const Color(0xFF092448),
+      selectedColor: RiderColors.navyDeep,
       labelStyle: TextStyle(color: _filter == status ? Colors.white : riderInk),
       showCheckmark: false,
     ),
@@ -416,7 +416,9 @@ class _Heading extends StatelessWidget {
   const _Heading(this.title, this.subtitle);
   final String title, subtitle;
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 8),
+    child: Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
@@ -428,8 +430,9 @@ class _Heading extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 5),
-      Text(subtitle, style: const TextStyle(color: Color(0xFF46566D))),
+      Text(subtitle, style: const TextStyle(color: RiderColors.inkSecondary)),
     ],
+    ),
   );
 }
 
@@ -484,69 +487,25 @@ class _TicketCard extends StatelessWidget {
     color: Colors.white,
     shape: RoundedRectangleBorder(
       side: const BorderSide(color: riderBorder),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
     ),
     child: InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1E8),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.confirmation_number_outlined,
-                color: riderAccent,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        ticket.isDraft ? 'Draft' : ticket.reference,
-                        style: const TextStyle(color: Color(0xFF526581)),
-                      ),
-                      _StatusBadge(ticket),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    ticket.subject,
-                    style: const TextStyle(
-                      fontFamily: 'Boing',
-                      fontSize: 18,
-                      color: riderInk,
-                    ),
-                  ),
-                  Text(
-                    ticket.category,
-                    style: const TextStyle(color: Color(0xFF526581)),
-                  ),
-                  Text(
-                    _date(ticket.submittedAt),
-                    style: const TextStyle(
-                      color: Color(0xFF526581),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: riderInk),
-          ],
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(ticket.subject, style: const TextStyle(fontFamily: 'Boing', fontSize: 17, color: riderInk)),
+            const SizedBox(height: 4),
+            Text('${ticket.isDraft ? 'Draft' : ticket.reference}  ·  ${ticket.category}  ·  ${_date(ticket.submittedAt)}',
+                style: const TextStyle(color: RiderColors.inkMuted, fontSize: 12)),
+          ])),
+          const SizedBox(width: 8),
+          _StatusBadge(ticket),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, color: RiderColors.inkMuted, size: 20),
+        ]),
       ),
     ),
   );
@@ -697,7 +656,7 @@ class _TicketFormState extends State<_TicketForm> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF0E4),
+                color: RiderColors.accentSoft3,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -814,7 +773,7 @@ class _TicketFormState extends State<_TicketForm> {
                 padding: EdgeInsets.only(top: 12),
                 child: Text(
                   context.l10n.supportTicketsYourTicketWillBeSaved,
-                  style: TextStyle(color: Color(0xFF526581)),
+                  style: TextStyle(color: RiderColors.inkMuted),
                 ),
               ),
             if (_error != null)
@@ -1043,28 +1002,31 @@ class _TicketDetailsState extends State<_TicketDetails> {
       if (!didPop) Navigator.pop(context, _ticket);
     },
     child: Scaffold(
-      appBar: AppBar(
-        backgroundColor: riderSurface,
-        title: Text(context.l10n.supportTicketsTicketDetails),
-      ),
+      backgroundColor: riderSurface,
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 children: [
-                  _TicketCard(ticket: _ticket, onTap: () {}),
+                  RiderHeaderControls(onBack: () => Navigator.pop(context, _changed ? _ticket : null)),
+                  const SizedBox(height: 6),
+                  Text(context.l10n.supportTicketsTicketDetails,
+                      style: const TextStyle(fontFamily: 'Boing', fontSize: 26, color: riderInk)),
+                  const SizedBox(height: 16),
+                  _summary(),
                   if (_ticket.attachment != null) ...[
                     const SizedBox(height: 14),
                     ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.attach_file, color: riderInk),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(side: const BorderSide(color: riderBorder), borderRadius: BorderRadius.circular(14)),
+                      leading: const Icon(Icons.attach_file, color: riderAccent),
                       title: Text(context.l10n.supportTicketsAttachment),
                       subtitle: Text(_ticket.attachment!.name),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
                   Text(
                     context.l10n.supportTicketsConversation,
                     style: TextStyle(
@@ -1074,17 +1036,16 @@ class _TicketDetailsState extends State<_TicketDetails> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  if (_ticket.messages.isEmpty) Text(context.l10n.supportTicketsNoMessagesYet),
+                  if (_ticket.messages.isEmpty) Text(context.l10n.supportTicketsNoMessagesYet,
+                      style: const TextStyle(color: RiderColors.inkMuted)),
                   for (final message in _ticket.messages)
                     Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: message.fromSupport
-                            ? Colors.white
-                            : const Color(0xFFFFF1E8),
+                        color: message.fromSupport ? const Color(0xFFF2F6FA) : const Color(0xFFFFF6EF),
                         border: Border.all(color: riderBorder),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1097,12 +1058,12 @@ class _TicketDetailsState extends State<_TicketDetails> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(message.message),
+                          Text(message.message, style: const TextStyle(color: riderInk, height: 1.4)),
                           const SizedBox(height: 5),
                           Text(
                             _date(message.date),
                             style: const TextStyle(
-                              color: Color(0xFF526581),
+                              color: RiderColors.inkMuted,
                               fontSize: 12,
                             ),
                           ),
@@ -1124,10 +1085,13 @@ class _TicketDetailsState extends State<_TicketDetails> {
                       _ticket.isDraft
                           ? 'Not sent to support.'
                           : 'No status history available.',
+                      style: const TextStyle(color: RiderColors.inkMuted),
                     ),
                   for (final event in _ticket.history)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      visualDensity: VisualDensity.compact,
                       leading: Icon(
                         Icons.circle,
                         size: 12,
@@ -1149,12 +1113,13 @@ class _TicketDetailsState extends State<_TicketDetails> {
                 padding: EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: Text(
                   context.l10n.supportTicketsMessagingIsAvailableOnceSupport,
-                  style: TextStyle(color: Color(0xFF526581)),
+                  style: TextStyle(color: RiderColors.inkMuted),
                 ),
               )
             else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: riderBorder))),
                 child: Row(
                   children: [
                     Expanded(
@@ -1163,14 +1128,22 @@ class _TicketDetailsState extends State<_TicketDetails> {
                         enabled: !_busy,
                         decoration: InputDecoration(
                           hintText: context.l10n.supportTicketsWriteAMessage,
+                          filled: true,
+                          fillColor: riderSurface,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                         ),
                       ),
                     ),
-                    IconButton(
+                    const SizedBox(width: 8),
+                    IconButton.filled(
                       onPressed: !_busy && _message.text.trim().isNotEmpty
                           ? _reply
                           : null,
-                      icon: const Icon(Icons.send),
+                      style: IconButton.styleFrom(backgroundColor: riderInk, foregroundColor: Colors.white),
+                      icon: _busy
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.send_rounded),
                       tooltip: context.l10n.commonSendMessage,
                     ),
                   ],
@@ -1180,5 +1153,23 @@ class _TicketDetailsState extends State<_TicketDetails> {
         ),
       ),
     ),
+  );
+
+  Widget _summary() => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: RiderColors.surfaceWarm,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_ticket.subject, style: const TextStyle(fontFamily: 'Boing', fontSize: 18, color: riderInk)),
+        const SizedBox(height: 4),
+        Text('${_ticket.isDraft ? 'Draft' : _ticket.reference}  ·  ${_ticket.category}  ·  ${_date(_ticket.submittedAt)}',
+            style: const TextStyle(color: RiderColors.inkMuted, fontSize: 12)),
+      ])),
+      const SizedBox(width: 10),
+      _StatusBadge(_ticket),
+    ]),
   );
 }

@@ -4,7 +4,7 @@ import '../../../shared/app_theme.dart';
 import '../sauri_notification.dart';
 import '../../../l10n/l10n.dart';
 
-const sauriMuted = Color(0xFF526581);
+const sauriMuted = RiderColors.inkMuted;
 
 /// Rounded tinted tile holding a notification's contextual icon.
 class SauriNotificationIcon extends StatelessWidget {
@@ -87,7 +87,7 @@ class SauriNotificationCard extends StatelessWidget {
                               style: TextStyle(
                                 fontFamily: 'Boing',
                                 fontSize: 15,
-                                color: unread ? riderInk : const Color(0xFF34465E),
+                                color: unread ? riderInk : RiderColors.inkSoft,
                               ),
                             ),
                           ),
@@ -109,7 +109,7 @@ class SauriNotificationCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           height: 1.35,
-                          color: Color(0xFF34465E),
+                          color: RiderColors.inkSoft,
                         ),
                       ),
                       if (expired) ...[
@@ -151,7 +151,7 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: const Color(0xFFEEF2F6),
+      color: RiderColors.tintSlate,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(

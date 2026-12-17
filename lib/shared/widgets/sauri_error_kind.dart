@@ -42,7 +42,7 @@ extension SauriErrorCopy on SauriErrorKind {
   String get heading => switch (this) {
     SauriErrorKind.offline => "You're offline",
     SauriErrorKind.server => 'Something went wrong',
-    SauriErrorKind.timeout => "It's taking longer than expected",
+    SauriErrorKind.timeout => 'Request timed out',
     SauriErrorKind.account => "We can't load your account",
     SauriErrorKind.sessionExpired => 'Please sign in again',
     SauriErrorKind.maintenance => "We'll be back shortly",
@@ -51,7 +51,7 @@ extension SauriErrorCopy on SauriErrorKind {
     SauriErrorKind.offline => 'Check your internet connection and try again.',
     SauriErrorKind.server =>
       'The service is unavailable right now. Please try again shortly.',
-    SauriErrorKind.timeout => 'The request took too long. Please try again.',
+    SauriErrorKind.timeout => 'The request took longer than expected. Please try again.',
     SauriErrorKind.account =>
       'We couldn’t load your account details. Please try again.',
     SauriErrorKind.sessionExpired =>

@@ -65,6 +65,8 @@ void main() {
     expect(find.text('Sign in with Google again'), findsOneWidget);
 
     await confirm(tester);
+    await tester.ensureVisible(find.byKey(const Key('delete-confirm')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pumpAndSettle();
 
@@ -95,6 +97,8 @@ void main() {
   testWidgets('Apple confirmation sends the authorization code so Apple tokens can be revoked', (tester) async {
     final t = await open(tester, const AccountDeletionOptions(methods: {'apple'}), appleSupported: true);
     await confirm(tester);
+    await tester.ensureVisible(find.byKey(const Key('delete-confirm')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pumpAndSettle();
     expect(t.identity.appleCalls, 1);
@@ -110,6 +114,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('delete-totp')), '654321');
     await tester.pump();
     expect(button(tester).onPressed, isNotNull);
+    await tester.ensureVisible(find.byKey(const Key('delete-confirm')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pumpAndSettle();
     expect(t.gateway.deleted!.toJson(), {'password': 'CorrectHorse1', 'totp_code': '654321'});

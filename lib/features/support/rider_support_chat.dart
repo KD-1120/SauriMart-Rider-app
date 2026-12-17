@@ -355,7 +355,7 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
               ),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF526581)),
+                style: const TextStyle(fontSize: 12, color: RiderColors.inkMuted),
               ),
             ],
           ),
@@ -382,7 +382,7 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
             ),
             Text(
               context.l10n.supportChatYourConversationsWithSaurimartSupport,
-              style: TextStyle(color: Color(0xFF526581)),
+              style: TextStyle(color: RiderColors.inkMuted),
             ),
             const SizedBox(height: 20),
             if (!_loaded)
@@ -470,36 +470,34 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
       }
     },
     child: Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            _timer?.cancel();
-            setState(() => _inConversation = false);
-            _load(quiet: true);
-          },
-        ),
-        title: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: Color(0xFFFFEEE2),
-              child: Icon(Icons.headset_mic_outlined, color: riderAccent),
-            ),
-            SizedBox(width: 12),
-            Text(
-              context.l10n.supportChatSaurimartSupport,
-              style: TextStyle(
-                fontFamily: 'Boing',
-                color: riderInk,
-                fontSize: 18,
-              ),
-            ),
-          ],
-        ),
+      appBar: RiderHeaderBar(
+        onBack: () {
+          _timer?.cancel();
+          setState(() => _inConversation = false);
+          _load(quiet: true);
+        },
       ),
       body: SafeArea(
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: Row(children: [
+            const CircleAvatar(
+              backgroundColor: Color(0xFFFFEEE2),
+              child: Icon(Icons.headset_mic_outlined, color: riderAccent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(
+              context.l10n.supportChatSaurimartSupport,
+              style: const TextStyle(
+                fontFamily: 'Boing',
+                color: riderInk,
+                fontSize: 18,
+              ),
+            )),
+              ]),
+            ),
             Expanded(
               child: _shown.isEmpty
                   ? Center(
@@ -558,7 +556,7 @@ class _RiderSupportChatState extends State<RiderSupportChat> {
                                     message.state == SupportSendState.sending ? 'Sending…' : time,
                                     style: const TextStyle(
                                       fontSize: 11,
-                                      color: Color(0xFF526581),
+                                      color: RiderColors.inkMuted,
                                     ),
                                   ),
                               ],

@@ -1,10 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
-const riderInk = Color(0xFF10283F);
-const riderAccent = Color(0xFFFF7000);
-const riderAccentText = Color(0xFFAC4000);
-const riderSurface = Color(0xFFF7F8FA);
-const riderBorder = Color(0xFFDDE3E9);
+import 'design/rider_tokens.dart';
+
+export 'design/rider_tokens.dart';
+
+// The app's colours are named in [RiderColors]; these are the original
+// short names for the most used ones.
+const riderInk = RiderColors.ink;
+const riderAccent = RiderColors.accent;
+const riderAccentText = RiderColors.accentText;
+const riderSurface = RiderColors.surface;
+const riderBorder = RiderColors.border;
 
 final riderTheme = ThemeData(
   useMaterial3: true,
@@ -21,6 +27,10 @@ final riderTheme = ThemeData(
   shadowColor: Colors.transparent,
   fontFamily: 'Poppins',
   scaffoldBackgroundColor: riderSurface,
+  appBarTheme: const AppBarTheme(
+    backgroundColor: riderSurface,
+    surfaceTintColor: Colors.transparent,
+  ),
   colorScheme: ColorScheme.fromSeed(
     seedColor: riderAccent,
     primary: riderAccent,
@@ -142,7 +152,7 @@ final riderTheme = ThemeData(
   inputDecorationTheme: InputDecorationTheme(
     errorStyle: const TextStyle(
       fontFamily: 'Poppins',
-      color: Color(0xFFAF322B),
+      color: RiderColors.danger,
       fontSize: 12,
     ),
     filled: true,

@@ -222,6 +222,7 @@ class _NavigationPracticeState extends State<NavigationPractice>
             style: navigationStyleUrl,
             mapBuilder: navigationMapBuilder,
             onSessionChanged: _session,
+            night: false,
           ),
         ),
         Material(

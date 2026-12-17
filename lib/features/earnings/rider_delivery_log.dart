@@ -9,7 +9,7 @@ import '../deliveries/rider_delivery_details.dart';
 import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
-const _muted = Color(0xFF526077);
+const _muted = RiderColors.inkSlate;
 
 enum LogActivity { delivery, wallet }
 
@@ -188,7 +188,7 @@ class _WalletTransactionDetails extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F4F8),
+                color: RiderColors.tintGrey,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -331,7 +331,7 @@ class _RiderDeliveryLogState extends State<RiderDeliveryLog> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFD),
+        backgroundColor: riderSurface,
         body: Stack(
           fit: StackFit.expand,
           children: [

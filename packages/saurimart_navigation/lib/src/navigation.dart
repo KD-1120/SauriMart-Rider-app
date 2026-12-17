@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-/// A geographic coordinate in degrees.
 class NavigationPoint {
   NavigationPoint(this.latitude, this.longitude) {
     if (!latitude.isFinite ||
@@ -48,11 +47,7 @@ class NavigationLane {
   /// Directions painted on the lane: `left`, `slight left`, `straight`,
   /// `slight right`, `right`, `sharp left`, `sharp right`, `uturn`, `none`.
   final List<String> indications;
-
-  /// The lane can be used for this maneuver.
   final bool valid;
-
-  /// The lane the route prefers, when the service says so.
   final bool active;
 }
 
@@ -89,8 +84,6 @@ class NavigationManeuver {
   /// OSRM-style modifier, e.g. left, slight right, sharp left, uturn.
   final String? modifier;
   final String? streetName;
-
-  /// Limit on the road this maneuver leads onto.
   final NavigationSpeedLimit? speedLimit;
 }
 
@@ -299,8 +292,6 @@ class NavigationSnapshot {
   /// Stops passed in this update, in route order; empty otherwise. Within
   /// range passes at most one; along advancing step may pass several.
   final List<NavigationWaypoint> reachedWaypoints;
-
-  /// The first stop passed in this update, if any.
   NavigationWaypoint? get reachedWaypoint =>
       reachedWaypoints.isEmpty ? null : reachedWaypoints.first;
   final NavigationState state;
@@ -342,8 +333,6 @@ class SauriMartNavigator {
 
   /// Ferrostar's demo default is within range, 100 m.
   final NavigationWaypointMode waypointMode;
-
-  /// Step-advance, deviation and reroute thresholds.
   final NavigationTuning tuning;
   final DateTime Function() _clock;
   DateTime? _lastRerouteAt;
@@ -807,8 +796,6 @@ class NavigationProgress {
 
   /// Posted limit on the segment under [snappedPoint], when annotated.
   final NavigationSpeedLimit? speedLimit;
-
-  /// The next maneuver the rider must make.
   final NavigationManeuver maneuver;
 
   /// The step the rider is on now; its street is the current road.
@@ -816,7 +803,6 @@ class NavigationProgress {
   final NavigationVoiceCue? voiceCue;
 }
 
-/// The nearest point of a step's line to a fix.
 class _Snap {
   const _Snap(this.distance, this.along, this.segment, this.point);
 

@@ -86,4 +86,22 @@ void main() {
       );
     },
   );
+  testWidgets('timeout design shows its artwork and retains both actions', (tester) async {
+    var retries = 0;
+    var signOuts = 0;
+    await tester.pumpWidget(MaterialApp(home: SauriErrorState(
+      heading: SauriErrorKind.timeout.heading,
+      description: SauriErrorKind.timeout.description,
+      actionLabel: SauriErrorKind.timeout.action,
+      timeoutDesign: true,
+      onAction: () => retries++,
+      onSignOut: () => signOuts++,
+    )));
+    expect(find.text('Request timed out'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Sign out'));
+    expect(retries, 1);
+    expect(signOuts, 1);
+  });
 }

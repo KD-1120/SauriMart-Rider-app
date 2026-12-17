@@ -6,18 +6,19 @@ import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_page_header.dart';
 import '../../l10n/l10n.dart';
 
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /// One weekly window, market-local; [day] is ISO (Monday = 1).
 class AvailabilityWindow {
-  const AvailabilityWindow(this.day, this.start, this.end);
+  const AvailabilityWindow(this.day, this.start, this.end, {this.active = true});
   final int day;
   final String start, end;
+  final bool active;
 
   factory AvailabilityWindow.fromJson(Map<String, dynamic> j) =>
-      AvailabilityWindow((j['day'] as num).toInt(), '${j['start']}', '${j['end']}');
-  Map<String, dynamic> toJson() => {'day': day, 'start': start, 'end': end};
+      AvailabilityWindow((j['day'] as num).toInt(), '${j['start']}', '${j['end']}', active: j['active'] != false);
+  Map<String, dynamic> toJson() => {'day': day, 'start': start, 'end': end, 'active': active};
 }
 
 class RiderShift {
@@ -161,12 +162,13 @@ class _RiderAvailabilityScreenState extends State<RiderAvailabilityScreen> {
         ..sort((a, b) => a.day != b.day ? a.day - b.day : a.start.compareTo(b.start));
       _dirty = true;
     });
+    await _save();
   }
 
   Future<void> _chooseDay() async {
     final day = await Navigator.of(context).push<int>(MaterialPageRoute(
       builder: (context) => Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: riderSurface,
         body: SafeArea(child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
@@ -208,11 +210,14 @@ class _RiderAvailabilityScreenState extends State<RiderAvailabilityScreen> {
     try {
       final saved = await widget.gateway.saveAvailability(_windows!);
       if (!mounted) return;
+      final inactiveRequested = _windows!.where((w) => !w.active);
+      final unsupported = inactiveRequested.any((w) => !saved.any((s) => s.day == w.day && s.start == w.start && s.end == w.end && !s.active));
       setState(() {
         _windows = saved;
         _dirty = false;
       });
-      showRiderNotice(context, type: RiderNoticeType.success, message: context.l10n.availabilityAvailabilitySaved);
+      showRiderNotice(context, type: unsupported ? RiderNoticeType.error : RiderNoticeType.success,
+        message: unsupported ? 'Inactive availability is not supported by the service yet.' : context.l10n.availabilityAvailabilitySaved);
     } catch (e) {
       if (mounted) showRiderNotice(context, type: RiderNoticeType.error, message: riderErrorMessage(e, fallback: 'Availability was not saved.'));
     } finally {
@@ -236,8 +241,17 @@ class _RiderAvailabilityScreenState extends State<RiderAvailabilityScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_showDetails,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) {
+        setState(() {
+        _showDetails = false;
+      });
+      }
+    },
+    child: Scaffold(
+    backgroundColor: riderSurface,
     body: _windows == null
         ? Center(
             child: _error == null
@@ -248,6 +262,7 @@ class _RiderAvailabilityScreenState extends State<RiderAvailabilityScreen> {
                   ]),
           )
         : _showDetails ? _details() : _overview(),
+    ),
   );
 
   Widget _overview() => SafeArea(child: ListView(
@@ -268,7 +283,7 @@ class _RiderAvailabilityScreenState extends State<RiderAvailabilityScreen> {
             SizedBox(height: 4),
             Text('Be available to receive delivery requests whenever you’re ready.', style: TextStyle(color: _muted, fontSize: 12)),
           ])),
-          Switch(value: widget.isOnline?.call() ?? false, activeColor: riderAccent,
+          Switch(value: widget.isOnline?.call() ?? false, activeThumbColor: riderAccent,
             onChanged: widget.setOnline == null || _changingOnline ? null : (value) async {
               setState(() => _changingOnline = true);
               try { await widget.setOnline!(value); } finally {
@@ -308,7 +323,9 @@ class _RiderAvailabilityScreenState extends State<RiderAvailabilityScreen> {
 
   Widget _details() => SafeArea(child: Column(children: [
     Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-      child: RiderPageHeader(title: 'Shifts & availability', subtitle: 'Plan your usual hours and book a shift.',
+      child: RiderPageHeader(
+        title: 'Shifts & availability',
+        subtitle: 'Plan your usual hours and book a shift.',
         onBack: () => setState(() => _showDetails = false))),
     Expanded(child: RefreshIndicator(
             onRefresh: _load,
@@ -331,106 +348,77 @@ class _RiderAvailabilityScreenState extends State<RiderAvailabilityScreen> {
                   const SizedBox(height: 8),
                   for (final s in _shifts!.where((s) => !s.mine)) _shiftCard(s),
                 ],
-                const SizedBox(height: 28),
-                _availabilitySection(),
+                const SizedBox(height: 24),
+                const Text('Availability', style: TextStyle(fontWeight: FontWeight.w800, color: riderInk, fontSize: 17)),
+                const SizedBox(height: 10),
+                if (_windows!.isEmpty)
+                  const Text('No availability added yet.', style: TextStyle(color: _muted))
+                else
+                  for (final window in _windows!) _availabilityRow(window),
+                if (_dirty) TextButton(onPressed: _saving ? null : _save, child: const Text('Retry saving availability')),
               ],
             ),
           )),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: _saving ? null : _chooseDay,
+          icon: const Icon(Icons.add_circle_outline),
+          label: const Text('Add availability'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        )),
+      ),
   ]));
 
-  Widget _availabilitySection() => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFF9F3),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFFFE8D4)),
-    ),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 44, height: 44,
-          decoration: BoxDecoration(color: const Color(0xFFFFE9D6), borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.calendar_month_outlined, color: riderAccent),
+  Widget _availabilityRow(AvailabilityWindow window) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: riderBorder)),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: CircleAvatar(backgroundColor: const Color(0xFFFFF1E5),
+          child: Text(weekdayNames[window.day - 1].substring(0, 1),
+            style: const TextStyle(color: riderAccent, fontWeight: FontWeight.w700))),
+        title: Text(weekdayNames[window.day - 1], style: const TextStyle(color: riderInk, fontWeight: FontWeight.w600)),
+        subtitle: Text('${window.start} – ${window.end}', style: const TextStyle(color: _muted)),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          tooltip: 'Remove availability',
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xFFFFF1F0),
+            foregroundColor: const Color(0xFFC63B32),
+            shape: const CircleBorder(),
+          ),
+          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+          onPressed: _saving ? null : () async {
+            setState(() {
+              _windows = [..._windows!]..remove(window);
+              _dirty = true;
+            });
+            await _save();
+          },
         ),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(context.l10n.availabilityWhenYouUsuallyRide,
-            style: const TextStyle(fontFamily: 'Boing', fontSize: 19, color: riderInk)),
-          const SizedBox(height: 5),
-          const Text('Share your usual hours to help us plan coverage.',
-            style: TextStyle(color: _muted, fontSize: 13, height: 1.4)),
-        ])),
-      ]),
-      const SizedBox(height: 18),
-      if (_windows!.isEmpty)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF0E5DC))),
-          child: const Column(children: [
-            Icon(Icons.more_time_rounded, color: riderAccent, size: 32),
-            SizedBox(height: 8),
-            Text('Make time for deliveries', textAlign: TextAlign.center,
-              style: TextStyle(color: riderInk, fontWeight: FontWeight.w700)),
-            SizedBox(height: 4),
-            Text('Add the days and times that work for you.', textAlign: TextAlign.center,
-              style: TextStyle(color: _muted, fontSize: 12)),
-          ]),
-        )
-      else
-        for (var day = 1; day <= 7; day++)
-          if (_windows!.any((window) => window.day == day)) _dayRow(day),
-      const SizedBox(height: 12),
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(
-        onPressed: _saving ? null : _chooseDay,
-        style: OutlinedButton.styleFrom(foregroundColor: riderAccent,
-          side: const BorderSide(color: riderAccent), minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-        icon: const Icon(Icons.add_circle_outline),
-        label: const Text('Add availability', style: TextStyle(fontWeight: FontWeight.w700)),
-      )),
-      if (_dirty || _saving) ...[
-        const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(
-          onPressed: _dirty && !_saving ? _save : null,
-          style: FilledButton.styleFrom(backgroundColor: riderAccent, minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-          child: Text(_saving ? 'Saving…' : 'Save availability'),
-        )),
-      ],
-      const SizedBox(height: 12),
-      const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.info_outline_rounded, size: 16, color: _muted),
-        SizedBox(width: 6),
-        Expanded(child: Text('You can still go online at any time.', style: TextStyle(color: _muted, fontSize: 12))),
-      ]),
-    ]),
+        Semantics(
+          label: '${weekdayNames[window.day - 1]} ${window.start} to ${window.end} active',
+          child: Switch(
+          value: window.active,
+          activeThumbColor: riderAccent,
+          onChanged: _saving ? null : (active) async {
+            setState(() {
+              _windows = [for (final w in _windows!)
+                if (identical(w, window)) AvailabilityWindow(w.day, w.start, w.end, active: active) else w];
+              _dirty = true;
+            });
+            await _save();
+          },
+          ),
+        ),
+        ]),
+      ),
+    ),
   );
-
-  Widget _dayRow(int day) {
-    final windows = _windows!.where((w) => w.day == day).toList();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFF0E5DC))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(weekdayNames[day - 1], style: const TextStyle(fontWeight: FontWeight.w700, color: riderInk)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final w in windows)
-                    InputChip(
-                      label: Text('${w.start}–${w.end}'),
-                      onDeleted: _saving ? null : () => setState(() {
-                        _windows = [..._windows!]..remove(w);
-                        _dirty = true;
-                      }),
-                    ),
-                ]),
-      ]),
-    );
-  }
-
   Widget _shiftCard(RiderShift s) {
     final busy = _busyShift.contains(s.id);
     final full = !s.mine && s.seatsLeft == 0;

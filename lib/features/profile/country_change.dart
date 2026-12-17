@@ -5,7 +5,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../l10n/l10n.dart';
 
-const _muted = Color(0xFF526077);
+const _muted = RiderColors.inkSlate;
 
 const countryChangeMarkets = {'GH': 'Ghana', 'NG': 'Nigeria'};
 
@@ -136,7 +136,7 @@ class CountryChangeStatusCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: rejected ? const Color(0xFFFFF1F0) : const Color(0xFFF1F4F8),
+        color: rejected ? const Color(0xFFFFF1F0) : RiderColors.tintGrey,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(

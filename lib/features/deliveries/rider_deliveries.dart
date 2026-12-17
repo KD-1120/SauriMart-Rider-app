@@ -10,7 +10,7 @@ import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 enum DeliveryStatus { active, completed, canceled }
 
@@ -140,7 +140,7 @@ class _RiderDeliveriesState extends State<RiderDeliveries> {
         Container(
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFD),
+            color: RiderColors.surfaceCool,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFDCE4EF)),
           ),
@@ -374,7 +374,7 @@ class _DeliveryCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE0E8F1)),
+            border: Border.all(color: RiderColors.borderBlueGrey),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -396,7 +396,7 @@ class _DeliveryCard extends StatelessWidget {
                     _statusLabel(item.status),
                     style: TextStyle(
                       color: switch (item.status) {
-                        DeliveryStatus.completed => const Color(0xFF13833D),
+                        DeliveryStatus.completed => RiderColors.success4,
                         DeliveryStatus.canceled => const Color(0xFFD32F2F),
                         DeliveryStatus.active => _orange,
                       },

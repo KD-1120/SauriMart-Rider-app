@@ -15,6 +15,7 @@ import '../../shared/app_theme.dart';
 
 import '../../services/rider_services.dart';
 import '../../services/rider_app_config.dart';
+import '../../services/server_clock.dart';
 import '../deliveries/rider_deliveries.dart';
 import '../deliveries/rider_delivery_details.dart';
 import '../deliveries/rider_delivery_offer.dart';
@@ -77,39 +78,60 @@ DateTime _date(dynamic value) => DateTime.parse(value as String).toLocal();
 
 /// "850 m" or "2.4 km"; empty when unknown, so screens can leave it out.
 String distanceLabel(Object? meters, {bool approximate = false}) {
-  final m = meters is num ? meters.toDouble() : double.tryParse('${meters ?? ''}');
+  final m = meters is num
+      ? meters.toDouble()
+      : double.tryParse('${meters ?? ''}');
   if (m == null || !m.isFinite || m < 0) return '';
-  final text = m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';
+  final text = m < 1000
+      ? '${m.round()} m'
+      : '${(m / 1000).toStringAsFixed(1)} km';
   return approximate ? '~$text' : text;
 }
 
 /// "9 min"; empty when unknown.
 String minutesLabel(Object? seconds) {
-  final s = seconds is num ? seconds.toDouble() : double.tryParse('${seconds ?? ''}');
+  final s = seconds is num
+      ? seconds.toDouble()
+      : double.tryParse('${seconds ?? ''}');
   if (s == null || !s.isFinite || s <= 0) return '';
   return '${math.max(1, (s / 60).round())} min';
 }
 
 /// Straight-line distance in metres, used only when the trip was not routed.
-double? _straightLineMeters(Object? lat1, Object? lng1, Object? lat2, Object? lng2) {
+double? _straightLineMeters(
+  Object? lat1,
+  Object? lng1,
+  Object? lat2,
+  Object? lng2,
+) {
   if (lat1 is! num || lng1 is! num || lat2 is! num || lng2 is! num) return null;
   const earth = 6371000.0;
   double rad(num d) => d * math.pi / 180;
   final dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
-  final a = math.pow(math.sin(dLat / 2), 2) +
-      math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dLng / 2), 2);
+  final a =
+      math.pow(math.sin(dLat / 2), 2) +
+      math.cos(rad(lat1)) *
+          math.cos(rad(lat2)) *
+          math.pow(math.sin(dLng / 2), 2);
   return 2 * earth * math.asin(math.min(1, math.sqrt(a)));
 }
 
 /// A delivery request as the rider sees it, from a /rider/deliveries row.
 /// Facts the service did not send are left empty rather than "Unavailable".
-DeliveryRequest deliveryRequestFromRow(Map<String, dynamic> row, String currency) {
+DeliveryRequest deliveryRequestFromRow(
+  Map<String, dynamic> row,
+  String currency,
+) {
   final routed = distanceLabel(row['trip_distance_m']);
   final trip = routed.isNotEmpty
       ? routed
       : distanceLabel(
-          _straightLineMeters(row['pickup_latitude'], row['pickup_longitude'],
-              row['delivery_latitude'], row['delivery_longitude']),
+          _straightLineMeters(
+            row['pickup_latitude'],
+            row['pickup_longitude'],
+            row['delivery_latitude'],
+            row['delivery_longitude'],
+          ),
           approximate: true,
         );
   final earning = row['rider_earning'];
@@ -156,6 +178,7 @@ class ServerOfferGateway implements DeliveryOfferGateway {
     if (untilDecision <= Duration.zero) return const Duration(seconds: 1);
     return untilDecision < regular ? untilDecision : regular;
   }
+
   String _id(DeliveryRequest request) => Uri.encodeComponent(request.id!);
 
   @override
@@ -224,7 +247,9 @@ class ServerOfferGateway implements DeliveryOfferGateway {
             won = _rows(mine['data']).any((row) => row['id'] == request.id);
           }
           yield MatchUpdate(
-            status: won == true ? MatchStatus.assigned : MatchStatus.unavailable,
+            status: won == true
+                ? MatchStatus.assigned
+                : MatchStatus.unavailable,
           );
           // Show the result first; the home data catches up behind it.
           unawaited(refresh().catchError((Object _) {}));
@@ -232,7 +257,9 @@ class ServerOfferGateway implements DeliveryOfferGateway {
         }
         final expires = status['offer_expires_at'];
         final endsAt = expires is num
-            ? DateTime.fromMillisecondsSinceEpoch(expires.toInt())
+            ? ServerClock.toDevice(
+                DateTime.fromMillisecondsSinceEpoch(expires.toInt()),
+              )
             : null;
         yield MatchUpdate(
           status: MatchStatus.inRunning,
@@ -322,8 +349,18 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !session.signedIn) return;
-    // Pushes may have arrived while the app was in the background.
-    unawaited(_hub?.inbox.refresh().catchError((_) {}));
+    // Pushes may have arrived while the app was in the background. Offers the
+    // system showed meanwhile stay in the tray after they end: clear them.
+    final hub = _hub;
+    if (hub == null) return;
+    unawaited(
+      hub.inbox
+          .refresh()
+          .catchError((_) {})
+          .then(
+            (_) => SauriPushService.instance.clearEndedOffers(hub.inbox.items),
+          ),
+    );
   }
 
   /// Refreshes the data a notification refers to, so an offer, assignment
@@ -720,6 +757,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
               : kind.description,
           actionLabel: kind.action,
           icon: kind.icon,
+          timeoutDesign: kind == SauriErrorKind.timeout,
           showCornerPattern: kind == SauriErrorKind.sessionExpired,
           loading: _initialLoading,
           illustration: kind == SauriErrorKind.sessionExpired
@@ -763,14 +801,16 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
         children: [
           if (maintenance != null && hasActiveDelivery)
             Material(
-              color: const Color(0xFFFFF1E7),
+              color: RiderColors.accentSoft,
               child: SafeArea(
                 bottom: false,
                 child: ListTile(
                   leading: const Icon(Icons.build_outlined, color: riderAccent),
                   title: Text(context.l10n.serverRiderHomeScheduledMaintenance),
                   subtitle: Text(
-                    context.l10n.serverRiderHomeYourActiveDeliveryRemainsAvailable,
+                    context
+                        .l10n
+                        .serverRiderHomeYourActiveDeliveryRemainsAvailable,
                   ),
                   trailing: TextButton(
                     onPressed: () => Navigator.of(context).push<void>(
@@ -813,6 +853,7 @@ class _ServerRiderHomeState extends State<ServerRiderHome>
               profileName: data.name,
               profileEmail: data.email,
               profilePhone: data.phone,
+              profilePhotoUrl: data.profilePhotoUrl,
               profileCountry: data.country,
               appConfig: _appConfig,
               identityVerified: data.identityVerified,
@@ -989,7 +1030,9 @@ class _ServerReferralsState extends State<_ServerReferrals> {
                   _future = next;
                 });
               },
-              child: Text(context.l10n.serverRiderHomeCouldNotLoadReferralsRetry),
+              child: Text(
+                context.l10n.serverRiderHomeCouldNotLoadReferralsRetry,
+              ),
             ),
           ),
         );
@@ -1038,9 +1081,11 @@ class RiderHomeData {
     this.reviewTotal,
     this.reviewAverage,
     this.verifiedIdentityDetails,
+    this.profilePhotoUrl,
     this.vehicleAdded = false,
   });
   final String name, email, phone, country;
+  final String? profilePhotoUrl;
   final bool identityVerified;
   final String verificationStatus;
   final List<DeliveryRequest> requests;
@@ -1059,18 +1104,28 @@ class RiderHomeData {
     if (currency == 'Not available') {
       throw const FormatException('Missing wallet currency');
     }
-    final weekly = _object(responses[2])['earnings'] as List;
+    final weeklyStats = _object(responses[2]);
+    final weekly = weeklyStats['earnings'] as List;
+    final dated = weeklyStats['days'];
     final now = DateTime.now().toUtc();
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    final daily = List.generate(
-      weekly.length,
-      (i) => DailyEarning(
-        day:
-            days[now.subtract(Duration(days: weekly.length - i - 1)).weekday -
-                1],
-        amountPesewas: _minor(weekly[i], 'weekly earnings'),
-      ),
-    );
+    final daily = List.generate(weekly.length, (i) {
+      final row = dated is List && i < dated.length && dated[i] is Map
+          ? dated[i] as Map
+          : null;
+      final date = row == null
+          ? null
+          : DateTime.tryParse('${row['date']}T00:00:00Z');
+      final day = date ?? now.subtract(Duration(days: weekly.length - i - 1));
+      return DailyEarning(
+        day: days[day.weekday - 1],
+        date: date,
+        deliveries: row?['deliveries'] is num
+            ? (row!['deliveries'] as num).toInt()
+            : null,
+        amountPesewas: _minor(row?['earnings'] ?? weekly[i], 'weekly earnings'),
+      );
+    });
     final transactionRows = _rows(wallet['transactions']);
     final deliveries = _rows(_object(responses[4])['data']).map((row) {
       final status = _text(row['status']);
@@ -1204,6 +1259,7 @@ class RiderHomeData {
       name: _text(me['name'], ''),
       email: _text(me['email'], ''),
       phone: _text(me['phone'], ''),
+      profilePhotoUrl: me['profile_photo_url'] as String?,
       country: _text(me['country'], ''),
       identityVerified: me['kyc_status'] == 'APPROVED',
       verificationStatus: _text(me['kyc_status'], 'PENDING'),
@@ -1239,7 +1295,15 @@ class RiderHomeData {
             me['payout_method_type'] != null &&
             me['payout_method_verified'] == true,
         daily: daily,
-        deliveries: (me['completed_deliveries'] as num?)?.toInt() ?? 0,
+        availablePesewas: wallet['available'] == null
+            ? null
+            : _minor(wallet['available'], 'available balance'),
+        waitingPesewas: wallet['waiting_for_customer'] == null
+            ? null
+            : _minor(wallet['waiting_for_customer'], 'waiting balance'),
+        deliveries: daily.every((day) => day.deliveries != null)
+            ? daily.fold<int>(0, (sum, day) => sum + day.deliveries!)
+            : null,
       ),
       log: log,
       reviews: reviews,
@@ -1289,7 +1353,9 @@ class _ServerTicketsState extends State<_ServerTickets> {
                   _future = next;
                 });
               },
-              child: Text(context.l10n.serverRiderHomeCouldNotLoadSupportTickets),
+              child: Text(
+                context.l10n.serverRiderHomeCouldNotLoadSupportTickets,
+              ),
             ),
           ),
         );

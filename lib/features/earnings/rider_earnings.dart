@@ -1,22 +1,28 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/rider_money.dart';
 import '../../shared/rider_feedback.dart';
+import '../../services/rider_services.dart';
+import '../../shared/widgets/rider_page_header.dart';
 
 import 'rider_delivery_log.dart';
+import '../deliveries/rider_delivery_details.dart';
 import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 class DailyEarning {
-  const DailyEarning({required this.day, required this.amountPesewas});
+  const DailyEarning({required this.day, required this.amountPesewas, this.date, this.deliveries});
   final String day;
   final int amountPesewas;
+  final DateTime? date;
+  final int? deliveries;
 }
 
 class EarningsData {
@@ -27,11 +33,15 @@ class EarningsData {
     required this.daily,
     required this.deliveries,
     this.currency = 'GHS',
+    this.availablePesewas,
+    this.waitingPesewas,
   });
-  final int balancePesewas, minimumWithdrawalPesewas, deliveries;
+  final int balancePesewas, minimumWithdrawalPesewas;
+  final int? deliveries;
   final bool hasPayoutMethod;
   final List<DailyEarning> daily;
   final String currency;
+  final int? availablePesewas, waitingPesewas;
   int get totalPesewas => daily.fold(0, (sum, day) => sum + day.amountPesewas);
 }
 
@@ -52,7 +62,7 @@ const sampleEarnings = EarningsData(
 );
 
 String _money(int amount, String currency) =>
-    '${riderCurrencySymbol(currency)}${(amount / 100).toStringAsFixed(2)}';
+    '${riderCurrencySymbol(currency)}${NumberFormat.decimalPatternDigits(locale: 'en', decimalDigits: 2).format(amount / 100)}';
 
 class RiderEarnings extends StatelessWidget {
   const RiderEarnings({
@@ -65,10 +75,12 @@ class RiderEarnings extends StatelessWidget {
     this.logEntries,
     this.onWeeklySummary,
     this.insights,
+    this.session,
   });
 
   /// Streak, busy hours and goals; shown under the chart when given.
   final Widget? insights;
+  final RiderSession? session;
   final EarningsData data;
   final bool? hasPayoutMethod;
   final VoidCallback? onSetupPayout, onWithdraw, onViewDeliveries;
@@ -94,10 +106,6 @@ class RiderEarnings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final payoutConfigured = hasPayoutMethod ?? data.hasPayoutMethod;
-    final maxEarning = data.daily.fold<int>(
-      0,
-      (value, day) => math.max(value, day.amountPesewas),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -146,7 +154,7 @@ class RiderEarnings extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              context.l10n.earningsCurrentBalance,
+                              data.availablePesewas == null ? context.l10n.earningsCurrentBalance : 'Available balance',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
@@ -171,7 +179,7 @@ class RiderEarnings extends StatelessWidget {
                   );
                   final button = payoutConfigured
                       ? Text(
-                          context.l10n.earningsAutomaticPayout,
+                          'Payout method set up',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white, fontSize: 13),
                         )
@@ -216,11 +224,19 @@ class RiderEarnings extends StatelessWidget {
             ),
           ),
         ),
+        if (data.waitingPesewas != null && data.waitingPesewas! > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Waiting for customer: ${_money(data.waitingPesewas!, data.currency)}', style: const TextStyle(color: _muted, fontSize: 13)),
+            ]),
+          ),
+        if (session != null) _LatestPayout(session: session!),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F4F7),
+            color: RiderColors.tintGrey2,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
@@ -229,7 +245,7 @@ class RiderEarnings extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8F3EF),
+                  color: RiderColors.surfaceWarm,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.info_outline, color: _orange),
@@ -259,11 +275,13 @@ class RiderEarnings extends StatelessWidget {
                 ),
               ),
             ),
-            Column(
+            Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
                   _money(data.totalPesewas, data.currency),
+                  textAlign: TextAlign.right,
+                  softWrap: true,
                   style: const TextStyle(
                     color: _navy,
                     fontSize: 21,
@@ -276,9 +294,15 @@ class RiderEarnings extends StatelessWidget {
                   style: TextStyle(color: _muted, fontSize: 13),
                 ),
               ],
-            ),
+            )),
           ],
         ),
+        if (data.daily.isNotEmpty && data.daily.first.date != null && data.daily.last.date != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('${DateFormat('d MMM').format(data.daily.first.date!)} – ${DateFormat('d MMM yyyy').format(data.daily.last.date!)} · UTC',
+                style: const TextStyle(color: _muted, fontSize: 12)),
+          ),
         if (onWeeklySummary != null)
           Align(
             alignment: Alignment.centerRight,
@@ -289,75 +313,22 @@ class RiderEarnings extends StatelessWidget {
               label: Text(context.l10n.commonWeeklySummary),
             ),
           ),
+        if (session != null)
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
+              builder: (_) => _EarningsPeriods(session: session!, currency: data.currency),
+            )),
+            icon: const Icon(Icons.calendar_month_outlined, size: 18),
+            label: const Text('Explore earnings'),
+          )),
         const SizedBox(height: 18),
-        if (data.daily.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 35),
-            child: Center(
-              child: Text(context.l10n.earningsNoEarningsYet, style: TextStyle(color: _muted)),
-            ),
-          )
-        else
-          SizedBox(
-            height: 155,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final day in data.daily)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              _money(day.amountPesewas, data.currency),
-                              style: const TextStyle(
-                                color: _navy,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            height: maxEarning == 0
-                                ? 0
-                                : (day.amountPesewas / maxEarning * 95)
-                                      .clamp(0, 95)
-                                      .toDouble(),
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFFCB7136), Color(0xFFEAC8AD)],
-                              ),
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(8),
-                              ),
-                            ),
-                          ),
-                          Container(height: 1, color: const Color(0xFFCAD5E2)),
-                          const SizedBox(height: 6),
-                          Text(
-                            day.day,
-                            style: const TextStyle(color: _navy, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        _DailyChart(days: data.daily, currency: data.currency, session: session),
         if (insights != null) ...[const SizedBox(height: 22), insights!],
         const SizedBox(height: 22),
         Material(
           color: Colors.white,
           shape: RoundedRectangleBorder(
-            side: const BorderSide(color: Color(0xFFE0E8F1)),
+            side: const BorderSide(color: RiderColors.borderBlueGrey),
             borderRadius: BorderRadius.circular(16),
           ),
           child: ListTile(
@@ -368,7 +339,7 @@ class RiderEarnings extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: const Color(0xFFF8F3EF),
+                color: RiderColors.surfaceWarm,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.delivery_dining_rounded, color: _orange),
@@ -381,7 +352,7 @@ class RiderEarnings extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${data.deliveries}',
+                    data.deliveries == null ? '—' : '${data.deliveries}',
                   style: const TextStyle(
                     color: _navy,
                     fontSize: 21,
@@ -414,7 +385,7 @@ class RiderEarnings extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF0E4),
+                  color: RiderColors.accentSoft3,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
@@ -439,6 +410,356 @@ class RiderEarnings extends StatelessWidget {
   }
 }
 
+class _LatestPayout extends StatefulWidget {
+  const _LatestPayout({required this.session});
+  final RiderSession session;
+
+  @override
+  State<_LatestPayout> createState() => _LatestPayoutState();
+}
+
+class _LatestPayoutState extends State<_LatestPayout> {
+  late Future<dynamic> _request = widget.session.get('/rider/wallet/withdrawals?page=1&limit=1');
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<dynamic>(
+    future: _request,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) return const SizedBox.shrink();
+      if (snapshot.hasError) {
+        return TextButton(
+          onPressed: () => setState(() { _request = widget.session.get('/rider/wallet/withdrawals?page=1&limit=1')..ignore(); }),
+          child: const Text('Could not load payout status · Retry'),
+        );
+      }
+      final body = snapshot.data;
+      final rows = body is Map ? body['withdrawals'] : null;
+      if (rows is! List || rows.isEmpty || rows.first is! Map) return const SizedBox.shrink();
+      final payout = rows.first as Map;
+      final status = switch (payout['status']) {
+        'PENDING' => 'Pending',
+        'PROCESSING' => 'Processing',
+        'COMPLETED' => 'Completed',
+        'FAILED' => 'Failed',
+        'REVERSED' => 'Reversed',
+        _ => 'Status unavailable',
+      };
+      final amount = payout['amount'];
+      final currency = payout['currency'];
+      final date = DateTime.tryParse('${payout['requested_at']}')?.toLocal();
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(
+          'Latest payout: $status${amount is num && currency is String ? ' · ${_money((amount * 100).round(), currency)}' : ''}${date == null ? '' : ' · requested ${DateFormat('d MMM yyyy').format(date)}'}',
+          style: const TextStyle(color: _muted, fontSize: 13),
+        ),
+      );
+    },
+  );
+}
+
+class _DailyChart extends StatefulWidget {
+  const _DailyChart({required this.days, required this.currency, this.session});
+  final List<DailyEarning> days;
+  final String currency;
+  final RiderSession? session;
+
+  @override
+  State<_DailyChart> createState() => _DailyChartState();
+}
+
+class _DailyChartState extends State<_DailyChart> {
+  int? _selected;
+
+  @override
+  void didUpdateWidget(covariant _DailyChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selected != null && _selected! >= widget.days.length) _selected = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.days.isEmpty || widget.days.every((day) => day.amountPesewas == 0 && (day.deliveries ?? 0) == 0)) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Text('No earnings in this period.', style: TextStyle(color: _muted)),
+      );
+    }
+    final max = widget.days.fold<int>(0, (value, day) => math.max(value, day.amountPesewas));
+    final selected = _selected == null ? null : widget.days[_selected!];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Tap a day to see details', style: TextStyle(color: _muted, fontSize: 12)),
+      const SizedBox(height: 12),
+      LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+        width: math.max(constraints.maxWidth, widget.days.length * 42.0),
+        height: 115 + 25 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (var i = 0; i < widget.days.length; i++)
+            Expanded(child: Semantics(
+              button: true,
+              selected: _selected == i,
+              label: '${widget.days[i].day}: ${_money(widget.days[i].amountPesewas, widget.currency)}',
+              child: InkWell(
+                onTap: () => setState(() => _selected = i),
+                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  Container(
+                    height: max == 0 ? 0 : (widget.days[i].amountPesewas / max * 100).clamp(0, 100).toDouble(),
+                    margin: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(
+                      color: _selected == i ? riderAccent : const Color(0xFFE6B18A),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                    ),
+                  ),
+                  Container(height: 1, color: const Color(0xFFCAD5E2)),
+                  const SizedBox(height: 6),
+                  Text(widget.days[i].day, style: const TextStyle(color: _navy, fontSize: 11)),
+                ]),
+              ),
+            )),
+        ]),
+      ))),
+      if (selected != null) ...[
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: RiderColors.tintGrey2, borderRadius: BorderRadius.circular(12)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(selected.date == null ? selected.day : DateFormat('EEE, d MMM yyyy').format(selected.date!),
+                style: const TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 4),
+            Text(_money(selected.amountPesewas, widget.currency),
+                style: const TextStyle(color: _navy, fontWeight: FontWeight.w700)),
+            if (selected.deliveries != null)
+              Text('${selected.deliveries} ${selected.deliveries == 1 ? 'delivery' : 'deliveries'}',
+                  style: const TextStyle(color: _muted, fontSize: 12)),
+            if (selected.date != null && widget.session != null && (selected.deliveries ?? 0) > 0)
+              TextButton(
+                onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
+                  builder: (_) => _DayDeliveries(session: widget.session!, date: selected.date!),
+                )),
+                child: const Text('View deliveries'),
+              ),
+          ]),
+        ),
+      ],
+    ]);
+  }
+}
+
+class _EarningsPeriods extends StatefulWidget {
+  const _EarningsPeriods({required this.session, required this.currency});
+  final RiderSession session;
+  final String currency;
+
+  @override
+  State<_EarningsPeriods> createState() => _EarningsPeriodsState();
+}
+
+class _EarningsPeriodsState extends State<_EarningsPeriods> {
+  String _period = 'week';
+  DateTime? _anchor;
+  late Future<dynamic> _request = _load();
+
+  Future<dynamic> _load() => widget.session.get('/rider/me/stats/earnings?period=$_period${_anchor == null ? '' : '&date=${DateFormat('yyyy-MM-dd').format(_anchor!)}'}');
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: riderSurface,
+    body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+      RiderPageHeader(title: 'Earnings', subtitle: 'Review your earnings and activity.', onBack: () => Navigator.maybePop(context)),
+      const SizedBox(height: 20),
+      Wrap(spacing: 8, children: [
+        for (final entry in const [('day', 'Day'), ('week', 'Week'), ('month', 'Month')])
+          ChoiceChip(label: Text(entry.$2), selected: _period == entry.$1, onSelected: (_) {
+            setState(() { _period = entry.$1; _anchor = null; _request = _load()..ignore(); });
+          }),
+      ]),
+      const SizedBox(height: 16),
+      FutureBuilder<dynamic>(future: _request, builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        final body = snapshot.data;
+        if (snapshot.hasError || body is! Map || body['days'] is! List || body['breakdown'] is! List) {
+          return Column(children: [
+            const Text('Could not load earnings for this period.'),
+            TextButton(onPressed: () => setState(() { _request = _load()..ignore(); }), child: const Text('Try again')),
+          ]);
+        }
+        final days = <DailyEarning>[];
+        for (final raw in body['days'] as List) {
+          if (raw is! Map || raw['earnings'] is! num || raw['deliveries'] is! num) continue;
+          final date = DateTime.tryParse('${raw['date']}T00:00:00Z');
+          if (date == null) continue;
+          days.add(DailyEarning(day: DateFormat('EEE').format(date), date: date,
+            amountPesewas: ((raw['earnings'] as num) * 100).round(), deliveries: (raw['deliveries'] as num).toInt()));
+        }
+        if (days.isEmpty) return const Text('No period data available.');
+        final totals = <String, int>{};
+        for (final raw in body['breakdown'] as List) {
+          if (raw is! Map || raw['amount'] is! num || (raw['type'] != 'CREDIT' && raw['type'] != 'DEBIT')) continue;
+          final type = raw['type'] as String;
+          final reason = raw['reason'] is String ? raw['reason'] as String : null;
+          final key = '$type|${walletReasonLabel(reason)}';
+          totals[key] = (totals[key] ?? 0) + ((raw['amount'] as num) * 100).round();
+        }
+        final total = days.fold<int>(0, (sum, d) => sum + d.amountPesewas);
+        final expenseTotal = totals.entries.where((entry) => entry.key.startsWith('DEBIT|'))
+            .fold<int>(0, (sum, entry) => sum + entry.value);
+        final first = days.first.date!;
+        final previous = _period == 'month'
+            ? DateTime.utc(first.year, first.month - 1, 1)
+            : first.subtract(Duration(days: _period == 'week' ? 7 : 1));
+        final next = _period == 'month'
+            ? DateTime.utc(first.year, first.month + 1, 1)
+            : first.add(Duration(days: _period == 'week' ? 7 : 1));
+        final now = DateTime.now().toUtc();
+        final today = DateTime.utc(now.year, now.month, now.day);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            IconButton(tooltip: 'Previous period', onPressed: () => setState(() { _anchor = previous; _request = _load()..ignore(); }),
+              icon: const Icon(Icons.chevron_left_rounded)),
+            Expanded(child: Text('${DateFormat('d MMM').format(first)} – ${DateFormat('d MMM yyyy').format(days.last.date!)} · UTC',
+              textAlign: TextAlign.center, style: const TextStyle(color: _muted))),
+            IconButton(tooltip: 'Next period', onPressed: next.isAfter(today) ? null : () => setState(() { _anchor = next; _request = _load()..ignore(); }),
+              icon: const Icon(Icons.chevron_right_rounded)),
+          ]),
+          const SizedBox(height: 6),
+          Text(_money(total, widget.currency), style: const TextStyle(fontFamily: 'Boing', fontSize: 28, color: _navy)),
+          const Text('Earnings credited', style: TextStyle(color: _muted)),
+          const SizedBox(height: 18),
+          _DailyChart(days: days, currency: widget.currency, session: widget.session),
+          const SizedBox(height: 24),
+          const Text('Earnings & expenses', style: TextStyle(fontFamily: 'Boing', fontSize: 20, color: _navy)),
+          const SizedBox(height: 8),
+          Text('Expenses: ${_money(expenseTotal, widget.currency)}', style: const TextStyle(color: _muted)),
+          if (totals.isEmpty) const Text('No transactions in this period.', style: TextStyle(color: _muted)),
+          for (final entry in totals.entries)
+            ListTile(contentPadding: EdgeInsets.zero,
+              title: Text(entry.key.split('|')[1]),
+              subtitle: Text(entry.key.startsWith('CREDIT|') ? 'Credit' : 'Expense'),
+              trailing: Text('${entry.key.startsWith('DEBIT|') ? '−' : '+'}${_money(entry.value, widget.currency)}',
+                style: const TextStyle(color: _navy, fontWeight: FontWeight.w600))),
+          const Text('Withdrawals and their refunds are excluded from earnings and expenses.',
+            style: TextStyle(color: _muted, fontSize: 12)),
+        ]);
+      }),
+    ])),
+  );
+}
+
+class _DayDeliveries extends StatefulWidget {
+  const _DayDeliveries({required this.session, required this.date});
+  final RiderSession session;
+  final DateTime date;
+  @override
+  State<_DayDeliveries> createState() => _DayDeliveriesState();
+}
+
+class _DayDeliveriesState extends State<_DayDeliveries> {
+  final _rows = <Map>[];
+  int _page = 0;
+  bool _more = true, _loading = false;
+  String? _error;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    if (_loading || !_more) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final date = DateFormat('yyyy-MM-dd').format(widget.date);
+      final result = await widget.session.get('/rider/me/stats/earnings/deliveries?date=$date&page=${_page + 1}');
+      if (result is! Map || result['data'] is! List || result['has_more'] is! bool) throw const FormatException('Invalid delivery response');
+      if (!mounted) return;
+      setState(() {
+        _rows.addAll((result['data'] as List).whereType<Map>());
+        _page++;
+        _more = result['has_more'] == true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not load deliveries.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _time(Object? value) {
+    final delivered = DateTime.tryParse('$value');
+    return delivered == null ? 'Completion time unavailable' : '${DateFormat('HH:mm').format(delivered.toUtc())} UTC';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: riderSurface,
+    body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+      RiderPageHeader(title: 'Deliveries', subtitle: '${DateFormat('EEEE, d MMM yyyy').format(widget.date)} · UTC',
+        onBack: () => Navigator.maybePop(context)),
+      const SizedBox(height: 20),
+      for (final row in _rows)
+        ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.local_shipping_outlined)),
+          title: Text(row['order_number']?.toString() ?? 'Delivery'),
+          subtitle: Text(_time(row['delivered_at'])),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: row['id'] is String ? () => Navigator.push<void>(context, MaterialPageRoute<void>(
+            builder: (_) => _EarningsDeliveryDetails(session: widget.session, id: row['id'] as String),
+          )) : null,
+        ),
+      if (!_loading && _error == null && _rows.isEmpty) const Text('No completed deliveries on this day.'),
+      if (_loading) const Center(child: CircularProgressIndicator()),
+      if (_error != null) Text(_error!, style: const TextStyle(color: _muted)),
+      if (!_loading && (_more || _error != null)) TextButton(onPressed: _load, child: Text(_error != null ? 'Try again' : 'Load more')),
+    ])),
+  );
+}
+
+class _EarningsDeliveryDetails extends StatefulWidget {
+  const _EarningsDeliveryDetails({required this.session, required this.id});
+  final RiderSession session;
+  final String id;
+  @override
+  State<_EarningsDeliveryDetails> createState() => _EarningsDeliveryDetailsState();
+}
+
+class _EarningsDeliveryDetailsState extends State<_EarningsDeliveryDetails> {
+  late Future<List<dynamic>> _request = _load();
+  Future<List<dynamic>> _load() => Future.wait([
+    widget.session.get('/rider/deliveries/${Uri.encodeComponent(widget.id)}'),
+    widget.session.get('/rider/wallet/earnings/${Uri.encodeComponent(widget.id)}'),
+  ]);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<dynamic>>(
+    future: _request,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (snapshot.hasError || snapshot.data?[0] is! Map || snapshot.data?[1] is! Map) {
+        return Scaffold(appBar: RiderHeaderBar(), body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Could not load delivery details.'),
+          TextButton(onPressed: () => setState(() { _request = _load()..ignore(); }), child: const Text('Try again')),
+        ])));
+      }
+      final delivery = snapshot.data![0] as Map;
+      final earning = snapshot.data![1] as Map;
+      final amount = earning['credited_earnings'];
+      final currency = earning['currency'];
+      final credited = ['CREDITED', 'CREDITED_UNVERIFIED', 'DIFFERENT'].contains(earning['credit_status']);
+      final value = credited && amount is num && currency is String ? _money((amount * 100).round(), currency) : null;
+      final time = DateTime.tryParse('${delivery['delivered_at']}')?.toLocal();
+      return RiderDeliveryDetails(details: DeliveryDetails(
+        status: 'Delivery Completed',
+        orderId: delivery['order_number']?.toString(),
+        date: time == null ? null : DateFormat('d MMM yyyy, HH:mm').format(time),
+        pickup: delivery['pickup_address']?.toString(),
+        dropoff: delivery['delivery_address']?.toString(),
+        earnings: value,
+        totalEarned: value,
+      ));
+    },
+  );
+}
 class _BalancePainter extends CustomPainter {
   const _BalancePainter();
   @override

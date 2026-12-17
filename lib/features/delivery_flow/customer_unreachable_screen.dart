@@ -208,7 +208,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: const Color(0xFF102E50), borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: RiderColors.navy, borderRadius: BorderRadius.circular(18)),
               child: Column(
                 children: [
                   Text(
@@ -294,7 +294,7 @@ class _CustomerUnreachableScreenState extends State<CustomerUnreachableScreen> {
             const SizedBox(height: 8),
             TextButton(
               onPressed: _busy || !ready || pending ? null : _fail,
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFFAF322B), minimumSize: const Size.fromHeight(46)),
+              style: TextButton.styleFrom(foregroundColor: RiderColors.danger, minimumSize: const Size.fromHeight(46)),
               child: Text(context.l10n.customerUnreachableMarkDeliveryAsFailed),
             ),
           ],

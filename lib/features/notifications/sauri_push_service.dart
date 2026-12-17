@@ -5,12 +5,13 @@ import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../services/rider_services.dart';
+import '../../services/server_clock.dart';
 import 'sauri_notification.dart';
 import 'sauri_notification_hub.dart';
+import '../../shared/design/design.dart';
 
 /// Android channel IDs. delivery-service `fcm.service.ts` sends pushes to
 /// these, so renaming one requires a matching server change. A channel's
@@ -39,7 +40,7 @@ final _offerChannel = AndroidNotificationChannel(
   vibrationPattern: sauriOfferVibration,
   audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
   enableLights: true,
-  ledColor: const Color(0xFFFF7000),
+  ledColor: RiderColors.accent,
 );
 
 const _activeChannel = AndroidNotificationChannel(
@@ -68,6 +69,8 @@ Future<void> sauriFirebaseBackgroundHandler(RemoteMessage message) async {
     await Firebase.initializeApp();
     final plugin = FlutterLocalNotificationsPlugin();
     await plugin.initialize(settings: SauriPushService.initializationSettings);
+    // A fresh isolate: load the saved clock offset for the timeout.
+    await ServerClock.restore();
     final notification = SauriNotification.fromPush(
       data: message.data,
       messageId: message.messageId,
@@ -100,7 +103,8 @@ class SauriPushService {
   String? _registeredToken;
   StreamSubscription<String>? _tokenRefresh;
 
-  static bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  static bool get supported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   /// Whether Firebase started. False until `google-services.json` and
   /// `GoogleService-Info.plist` are added to the native projects.
@@ -175,6 +179,8 @@ class SauriPushService {
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
       unawaited(hub.open(_fromRemote(message)));
     });
+    // The offer that launched the app is timed with the saved clock offset.
+    await ServerClock.restore();
     final initial = await messaging.getInitialMessage();
     if (initial != null) unawaited(hub.open(_fromRemote(initial)));
   }
@@ -300,6 +306,71 @@ class SauriPushService {
     unawaited(clearActiveDelivery());
   }
 
+  /// Removes delivery offers from the notification tray once they are over.
+  ///
+  /// Offers pushed while the app is in the background are drawn by the
+  /// system, which cannot time them out, so a dead offer would otherwise stay
+  /// in the tray. The server tags them `delivery_offer:<delivery id>`.
+  /// [known] is the rider's notification history.
+  Future<void> clearEndedOffers(Iterable<SauriNotification> known) async {
+    if (!supported || !Platform.isAndroid) return;
+    final android = _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return;
+    try {
+      for (final shown in await android.getActiveNotifications()) {
+        final tag = shown.tag;
+        if (tag == null || !tag.startsWith(offerTagPrefix)) continue;
+        final deliveryId = tag.substring(offerTagPrefix.length);
+        if (offerHasEnded(deliveryId, known, DateTime.now())) {
+          await android.cancel(id: shown.id ?? 0, tag: tag);
+        }
+      }
+    } catch (error) {
+      debugPrint('[Notifications] Could not clear ended offers: $error');
+    }
+  }
+
+  static const offerTagPrefix = 'delivery_offer:';
+
+  /// Whether the offer for [deliveryId] is over: its newest offer
+  /// notification has expired, or a later notification says the delivery
+  /// went to someone, was assigned or was cancelled. Unknown offers are kept.
+  @visibleForTesting
+  static bool offerHasEnded(
+    String deliveryId,
+    Iterable<SauriNotification> known,
+    DateTime now,
+  ) {
+    if (deliveryId.isEmpty) return false;
+    SauriNotification? offer;
+    DateTime? closedAt;
+    for (final item in known) {
+      if (item.deliveryId != deliveryId) continue;
+      switch (item.kind) {
+        case SauriNotificationKind.deliveryRequest:
+          if (offer == null || item.createdAt.isAfter(offer.createdAt)) {
+            offer = item;
+          }
+        case SauriNotificationKind.matchLost ||
+            SauriNotificationKind.deliveryAssigned ||
+            SauriNotificationKind.deliveryCancelled:
+          if (closedAt == null || item.createdAt.isAfter(closedAt)) {
+            closedAt = item.createdAt;
+          }
+        default:
+          break;
+      }
+    }
+    if (offer == null) return false;
+    // A delivery can be offered again after it was revoked: only an event
+    // after the newest offer closes it.
+    final closed = closedAt != null && !closedAt.isBefore(offer.createdAt);
+    return closed || offer.isExpired(now);
+  }
+
   /// Shows a notification through the local plugin, on the same channels the
   /// server uses. Used for data-only pushes and in-app generated events.
   static Future<void> showLocal(
@@ -327,7 +398,7 @@ class SauriPushService {
               ? AudioAttributesUsage.notificationRingtone
               : AudioAttributesUsage.notification,
           category: offer ? AndroidNotificationCategory.call : null,
-          color: const Color(0xFFFF7000),
+          color: RiderColors.accent,
           timeoutAfter: offer && timeout != null && timeout > Duration.zero
               ? timeout.inMilliseconds
               : null,
@@ -401,7 +472,11 @@ class SauriPushService {
   /// Next turn while SauriMart Navigation guides, like the ongoing
   /// notification Google Navigation shows: "200 m · Turn left" with the
   /// street and arrival. Silent and updated in place.
-  Future<void> showGuidanceStep({required String title, required String body, required String chip}) async {
+  Future<void> showGuidanceStep({
+    required String title,
+    required String body,
+    required String chip,
+  }) async {
     if (!supported || !Platform.isAndroid) return;
     try {
       await _local.show(

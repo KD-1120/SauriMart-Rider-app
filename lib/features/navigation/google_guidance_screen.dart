@@ -193,6 +193,7 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: riderSurface,
     body: FutureBuilder<void>(
       future: _startup,
       builder: (context, result) {
@@ -202,19 +203,39 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
           );
         }
         if (_error != null) return _failure(_error!);
-        return Stack(
+        // The native view draws edge to edge and ignores Flutter insets, so
+        // keep it inside the safe area: its turn header clear of the status
+        // bar, and the trip bar below it clear of the system navigation bar.
+        return Column(
           children: [
-            google.GoogleMapsNavigationView(
-              initialNavigationUIEnabledPreference:
-                  google.NavigationUIEnabledPreference.automatic,
-              onViewCreated: (controller) =>
-                  controller.followMyLocation(google.CameraPerspective.tilted),
+            Expanded(
+              child: SafeArea(
+                bottom: false,
+                child: google.GoogleMapsNavigationView(
+                  initialNavigationUIEnabledPreference:
+                      google.NavigationUIEnabledPreference.automatic,
+                  // Light map at all hours, matching SauriMart Navigation.
+                  initialForceNightMode:
+                      google.NavigationForceNightMode.forceDay,
+                  onViewCreated: (controller) async {
+                    // Google's footer repeats the trip bar's time and distance.
+                    try {
+                      await controller.setNavigationFooterEnabled(false);
+                    } catch (_) {}
+                    await controller.followMyLocation(
+                      google.CameraPerspective.tilted,
+                    );
+                  },
+                ),
+              ),
             ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 24,
-              child: SafeArea(child: _tripBar()),
+            SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 8),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: _tripBar(),
+              ),
             ),
           ],
         );
@@ -230,7 +251,10 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
     return Material(
       color: Colors.white,
       elevation: 0,
-      borderRadius: BorderRadius.circular(18),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFE1E7EF)),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
         child: Row(
@@ -255,7 +279,7 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
                         : '${(seconds / 60).ceil()} min · ${meters >= 1000 ? '${(meters / 1000).toStringAsFixed(1)} km' : '${meters.round()} m'} · arrive ${TimeOfDay.fromDateTime(eta!).format(context)}',
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF526581),
+                      color: RiderColors.inkMuted,
                     ),
                   ),
                 ],
@@ -264,7 +288,7 @@ class _GoogleGuidanceScreenState extends State<GoogleGuidanceScreen> {
             TextButton(
               onPressed: () => Navigator.of(context).pop(GuidanceResult.closed),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFAF322B),
+                foregroundColor: RiderColors.danger,
               ),
               child: Text(context.l10n.googleGuidanceEnd),
             ),

@@ -195,7 +195,7 @@ class _RiderOnboardingState extends State<RiderOnboarding> {
                         subtitle,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Color(0xFF46566D),
+                          color: RiderColors.inkSecondary,
                           fontSize: 15,
                         ),
                       ),

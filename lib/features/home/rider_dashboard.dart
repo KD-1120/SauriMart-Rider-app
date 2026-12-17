@@ -6,7 +6,7 @@ import '../../l10n/l10n.dart';
 
 const _navy = riderInk;
 const _orange = riderAccent;
-const _muted = Color(0xFF526581);
+const _muted = RiderColors.inkMuted;
 
 class DeliveryRequest {
   const DeliveryRequest({
@@ -111,6 +111,8 @@ class _RiderDashboardState extends State<RiderDashboard> {
   Widget build(BuildContext context) {
     final requests = widget.online ? widget.requests : <DeliveryRequest>[];
     final displayed = requests.take(3).toList();
+    final name = widget.name.trim();
+    final firstName = name.isEmpty ? 'Rider' : name.split(RegExp(r'\s+')).first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -151,7 +153,7 @@ class _RiderDashboardState extends State<RiderDashboard> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          widget.name,
+                          firstName,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 30,
@@ -375,7 +377,7 @@ class _RequestCard extends StatelessWidget {
               width: 43,
               height: 43,
               decoration: BoxDecoration(
-                color: const Color(0xFFF8F3EF),
+                color: RiderColors.surfaceWarm,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(request.icon, color: const Color(0xFFD96200)),
@@ -430,7 +432,7 @@ class _RequestCard extends StatelessWidget {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F4F8),
+                  color: RiderColors.tintGrey,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(

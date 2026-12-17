@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/rider_feedback.dart';
 import '../../shared/widgets/rider_page_header.dart';
+import '../../shared/widgets/rider_option_icon.dart';
 import '../navigation/navigation_practice.dart';
 import '../navigation/navigation_remote_config.dart';
 import '../navigation/offline/offline_region_manager.dart';
@@ -238,24 +239,21 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
   );
 
   Widget _option(RiderNavigationApp option) {
-    final (title, description, icon, color) = switch (option) {
+    final (title, description, icon) = switch (option) {
       RiderNavigationApp.saurimart => (
         'SauriMart Navigation',
         'Built-in navigation for your delivery and its stops.',
         Icons.add_location_alt_outlined,
-        riderAccent,
       ),
       RiderNavigationApp.google => (
         'Google Navigation',
         'Use Google Navigation inside the app.',
         Icons.location_on,
-        const Color(0xFF4285F4),
       ),
       RiderNavigationApp.mapsApp => (
         'Open in maps app',
         'Hand off to the maps app on your phone.',
         Icons.map_outlined,
-        const Color(0xFF5063CD),
       ),
     };
     final selected = _selected == option;
@@ -280,15 +278,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: selected ? Colors.white : const Color(0xFFF0F3F6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 31),
-                ),
+                RiderOptionIcon(icon, blue: option == RiderNavigationApp.google),
                 const SizedBox(width: 15),
                 Expanded(
                   child: Column(
@@ -306,7 +296,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                       Text(
                         description,
                         style: const TextStyle(
-                          color: Color(0xFF46566D),
+                          color: RiderColors.inkSecondary,
                           fontSize: 13,
                         ),
                       ),
@@ -318,7 +308,7 @@ class _RiderNavigationSettingsState extends State<RiderNavigationSettings> {
                   selected
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
-                  color: selected ? riderAccent : const Color(0xFF526581),
+                  color: selected ? riderAccent : RiderColors.inkMuted,
                 ),
               ],
             ),

@@ -3,6 +3,21 @@ import 'package:saurimart_rider/features/home/server_rider_home.dart';
 import 'package:saurimart_rider/features/deliveries/rider_deliveries.dart';
 
 void main() {
+  test('uses server dates and period delivery counts, never the lifetime total', () {
+    final data = RiderHomeData.fromResponses([
+      {'country': 'GH', 'completed_deliveries': 999},
+      {'currency': 'GHS', 'balance': 0, 'min_withdrawal': 100, 'transactions': []},
+      {'earnings': [12.5, 0], 'days': [
+        {'date': '2026-12-09', 'earnings': 12.5, 'deliveries': 2},
+        {'date': '2026-12-10', 'earnings': 0, 'deliveries': 1},
+      ]},
+      {'data': []}, {'data': []}, {'data': []},
+    ]);
+    expect(data.earnings.deliveries, 3);
+    expect(data.earnings.daily.first.day, 'Wed');
+    expect(data.earnings.daily.first.amountPesewas, 1250);
+  });
+
   test('matches credited delivery earnings by delivery id', () {
     final data = RiderHomeData.fromResponses([
       {'country': 'GH'},
@@ -104,6 +119,7 @@ void main() {
           'id_type': 'NATIONAL_ID',
           'id_number': 'GHA-123456789-1',
           'id_image_url': 'https://example.test/document',
+          'profile_photo_url': 'https://example.test/selfie',
           'kyc_submitted_at': '2026-08-10T12:00:00Z',
           'kyc_reviewed_at': '2026-08-11T12:00:00Z',
           'vehicle_type': 'MOTORCYCLE',
@@ -163,6 +179,7 @@ void main() {
         },
       ]);
       expect(data.name, 'Ama Rider');
+      expect(data.profilePhotoUrl, 'https://example.test/selfie');
       expect(data.earnings.balancePesewas, 2345);
       expect(data.earnings.currency, 'NGN');
       expect(data.earnings.hasPayoutMethod, isTrue);
